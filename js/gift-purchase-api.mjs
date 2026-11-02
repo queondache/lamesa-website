@@ -43,8 +43,9 @@ export function parsePreparation(value) {
 }
 function rights(value, kind, snapshot = false) {
   const common = snapshot ? ['version', 'catalogVersion', 'kind'] : [];
-  fields(value, [...common, ...(kind === 'months' ? ['months', 'lessonsPerMonth', 'lessonMinutes', 'disciplineChoice'] : ['discipline', 'lessonMinutes'])]);
-  if (value.lessonMinutes !== 120 || (kind === 'months' ?
+  const specific = kind === 'months' ? ['months', 'lessonsPerMonth', 'lessonMinutes', 'disciplineChoice'] : kind === 'hours' ? ['hours'] : ['discipline', 'lessonMinutes'];
+  fields(value, [...common, ...specific]);
+  if (kind === 'hours' ? ![8, 16, 24].includes(value.hours) : value.lessonMinutes !== 120 || (kind === 'months' ?
     !quantity(value.months) || value.lessonsPerMonth !== 4 || value.disciplineChoice !== 'recipient' :
     !['modelado', 'torno'].includes(value.discipline))) fail();
   if (snapshot && (value.version !== 1 || !version(value.catalogVersion) || value.kind !== kind)) fail();
@@ -63,7 +64,7 @@ export function parseCatalog(value, count = 1) {
   const seen = new Set();
   for (const offer of value.offers) {
     fields(offer, ['offerId', 'kind', 'selection', 'rights', 'pricing']);
-    if (!offerId(offer.offerId) || seen.has(offer.offerId) || !['months', 'single'].includes(offer.kind)) fail();
+    if (!offerId(offer.offerId) || seen.has(offer.offerId) || !['months', 'single', 'hours'].includes(offer.kind)) fail();
     seen.add(offer.offerId);
     fields(offer.selection, offer.kind === 'months' ? ['offerId', 'months'] : ['offerId']);
     if (offer.selection.offerId !== offer.offerId || (offer.kind === 'months' && offer.selection.months !== count)) fail();
@@ -77,7 +78,7 @@ function quote(value) {
   fields(value, ['offerId', 'catalogVersion', 'currency', 'nominalCents', 'payableCents', 'snapshot'], ['offerReference']);
   if (!offerId(value.offerId) || (value.offerReference !== undefined && !offerId(value.offerReference)) || !version(value.catalogVersion) ||
     value.currency !== 'EUR' || !cents(value.nominalCents) || value.nominalCents === '0' || !cents(value.payableCents) || BigInt(value.payableCents) > BigInt(value.nominalCents)) fail();
-  if (!['months', 'single'].includes(value.snapshot?.kind)) fail();
+  if (!['months', 'single', 'hours'].includes(value.snapshot?.kind)) fail();
   rights(value.snapshot, value.snapshot.kind, true);
   if (value.snapshot.catalogVersion !== value.catalogVersion) fail();
 }

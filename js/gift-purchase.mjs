@@ -8,6 +8,7 @@ export function mountGiftPurchase(config, root = document, win = window) {
   let language = initialLanguage(win.location.search, root.documentElement.lang);
   const t = (key, values) => translate(language, key, values), p = (key, values) => purchaseTranslate(language, key, values);
   const text = (id, value) => { const element = $(id); if (element.textContent !== value) element.textContent = value; };
+  const selectionControl = kind => kind === 'months' ? $('month-offer') : kind === 'hours' ? $('hours') : $('discipline');
   const selected = name => form.querySelector('input[name="' + name + '"]:checked')?.value ?? '';
   const lifecycle = new AbortController();
   const on = (target, event, listener) => target.addEventListener(event, listener, {signal: lifecycle.signal});
@@ -26,7 +27,7 @@ export function mountGiftPurchase(config, root = document, win = window) {
   $('gift-language').value = language;
   function capture() {
     return {kind: selected('kind'), months: $('months').value,
-      offerId: (selected('kind') === 'months' ? $('month-offer').value : $('discipline').value) || desiredOffer,
+      offerId: selectionControl(selected('kind')).value || desiredOffer,
       design: selected('design'), locale: $('gift-language').value, giver: $('giver').value, recipient: $('recipient').value,
       dedication: $('dedication').value, to: $('delivery-to').value, email: $('email').value, date: $('date').value, pageLanguage: language};
   }
@@ -34,10 +35,13 @@ export function mountGiftPurchase(config, root = document, win = window) {
     for (const name of ['kind', 'design']) { const radio = form.querySelector('input[name="' + name + '"][value="' + input[name] + '"]'); if (radio) radio.checked = true; }
     for (const [id, key] of [['months', 'months'], ['gift-language', 'locale'], ['giver', 'giver'], ['recipient', 'recipient'], ['dedication', 'dedication'], ['delivery-to', 'to'], ['email', 'email'], ['date', 'date']]) $(id).value = input[key];
     desiredOffer = input.offerId;
-    $('month-offer').value = desiredOffer; $('discipline').value = desiredOffer;
+    for (const kind of ['months', 'single', 'hours']) selectionControl(kind).value = desiredOffer;
   }
-  function applyRequest(request) {
-    const personal = request.personalization, kind = Object.hasOwn(request.selection, 'months') ? 'months' : 'single';
+  function applyRequest(request, ownedQuote) {
+    const personal = request.personalization;
+    // Fixed selections carry only offerId: restore the product from its OWNED quote,
+    // even if that offering has disappeared from the current public catalog.
+    const kind = ownedQuote?.offerId === request.selection.offerId ? ownedQuote.snapshot.kind : capture().kind;
     applyInput({...capture(), kind, months: String(request.selection.months ?? $('months').value), offerId: request.selection.offerId,
       design: personal.design, locale: personal.locale, giver: personal.giver, recipient: personal.recipient, dedication: personal.dedication,
       to: personal.delivery.to, email: personal.delivery.email, date: request.chosenSendDate});
@@ -48,18 +52,32 @@ export function mountGiftPurchase(config, root = document, win = window) {
   function count() { const value = $('months').value; return /^[1-9][0-9]*$/.test(value) && quantity(Number(value)) ? Number(value) : null; }
   function chosenOffer() {
     if (!catalog) return null;
-    const id = selected('kind') === 'months' ? $('month-offer').value : $('discipline').value;
+    const id = selectionControl(selected('kind')).value;
     return catalog.offers.find(offer => offer.offerId === id && offer.kind === selected('kind')) ?? null;
   }
   function describe(value, lang = language) {
     const tr = (key, values) => purchaseTranslate(lang, key, values), old = (key, values) => translate(lang, key, values);
     const rights = value.rights ?? value.snapshot;
     if (rights.kind === 'months' || value.kind === 'months') return {title: old(rights.months === 1 ? 'monthSummaryOne' : 'monthsSummary', {count: rights.months}), detail: tr('monthsRights', {months: rights.months})};
+    if (rights.kind === 'hours' || value.kind === 'hours') return {title: old('hoursSummary', {count: rights.hours}), detail: tr('hoursRights', {hours: rights.hours})};
     return {title: old('singleSummary', {discipline: old(rights.discipline)}), detail: tr('singleRights', {discipline: old(rights.discipline)})};
   }
+  function ownedHoursOption(view) {
+    const observed = view.summary?.quote;
+    const quote = observed?.snapshot.kind === 'hours' && observed.offerId === view.boundRequest?.selection.offerId ? observed : null;
+    if (!view.boundRequest || (!quote && view.input.kind !== 'hours')) return false;
+    const select = $('hours'), value = quote?.offerId ?? '';
+    const label = quote ? describe(quote).title + ' · ' + formatCents(quote.payableCents, language) : p('unverified');
+    if (select.options.length !== 1 || select.options[0].value !== value || select.options[0].textContent !== label) {
+      const option = root.createElement('option'); option.value = value; option.textContent = label;
+      select.replaceChildren(option);
+    }
+    select.value = value; return true;
+  }
   function options() {
-    for (const kind of ['months', 'single']) {
-      const select = kind === 'months' ? $('month-offer') : $('discipline'), before = select.value || desiredOffer;
+    for (const kind of ['months', 'single', 'hours']) {
+      if (kind === 'hours' && ownedHoursOption(session.get())) continue;
+      const select = selectionControl(kind), before = select.value || desiredOffer;
       select.replaceChildren();
       for (const offer of catalog?.offers.filter(entry => entry.kind === kind) ?? []) {
         const option = root.createElement('option'); option.value = offer.offerId;
@@ -90,7 +108,7 @@ export function mountGiftPurchase(config, root = document, win = window) {
     root.querySelector('.demo-notice strong').textContent = p('liveBadge');
     root.querySelector('.demo-notice p > span').textContent = p('liveNotice');
     for (const key of ['deliveryStep', 'deliveryTo', 'todayHelp']) root.querySelector('[data-i18n="' + key + '"]').textContent = p(key);
-    for (const kind of ['hours', 'credit']) {
+    for (const kind of ['credit']) {
       const radio = form.querySelector('input[name=kind][value="' + kind + '"]');
       radio.closest('label').querySelector('small').textContent = language === 'en' ? 'Unavailable' : language === 'pt' ? 'Indisponível' : 'No disponible';
     }
@@ -114,7 +132,8 @@ export function mountGiftPurchase(config, root = document, win = window) {
   }
   function render() {
     const view = session.get();
-    if (view.boundRequest) applyRequest(view.boundRequest);
+    if (view.boundRequest) applyRequest(view.boundRequest, view.summary?.quote);
+    ownedHoursOption(view);
     const kind = selected('kind'), locked = Boolean(view.boundRequest || view.startDispatched || view.cancelPending || view.storageBlocked ||
       ['registered', 'registration_pending', 'attention', 'open', 'unknown', 'prepared', 'closed_unpaid', 'not_created'].includes(view.status));
     for (const control of form.querySelectorAll('input,select,textarea')) control.disabled = locked;
@@ -123,7 +142,7 @@ export function mountGiftPurchase(config, root = document, win = window) {
       for (const control of panel.querySelectorAll('input,select')) control.disabled = locked || panel.hidden;
     }
     for (const radio of form.querySelectorAll('input[name=kind]')) radio.disabled = locked ||
-      !['months', 'single'].includes(radio.value) || !catalog?.offers.some(offer => offer.kind === radio.value);
+      !['months', 'single', 'hours'].includes(radio.value) || !catalog?.offers.some(offer => offer.kind === radio.value);
     $('month-offer').disabled = locked || kind !== 'months';
     $('month-offer-control').hidden = kind !== 'months' || $('month-offer').options.length <= 1;
     const offer = chosenOffer(), livePrice = offer?.pricing.status === 'quoted' ? offer.pricing : null;
@@ -198,8 +217,8 @@ export function mountGiftPurchase(config, root = document, win = window) {
     for (const id of ['gift-error', 'giver-error', 'recipient-error', 'email-error', 'date-error']) $(id).hidden = true;
     const input = capture(), offer = chosenOffer(); let first;
     const invalid = (id, key, target = id + '-error') => { $(id).setAttribute('aria-invalid', 'true'); $(target).hidden = false; text(target, key); first ??= $(id); };
-    if (!offer || catalogPending || (input.kind === 'months' && (!count() || offer.selection.months !== count()))) invalid(input.kind === 'months' ? 'months' : 'discipline', t('monthsInvalid'), 'gift-error');
-    else if (offer.pricing.status !== 'quoted' || !offer.pricing.checkoutAmountSupported) invalid(input.kind === 'months' ? 'months' : 'discipline', p(offer.pricing.status === 'quoted' ? 'unsupported' : 'quoteUnavailable'), 'gift-error');
+    if (!offer || catalogPending || (input.kind === 'months' && (!count() || offer.selection.months !== count()))) invalid(input.kind === 'months' ? 'months' : input.kind === 'hours' ? 'hours' : 'discipline', t('monthsInvalid'), 'gift-error');
+    else if (offer.pricing.status !== 'quoted' || !offer.pricing.checkoutAmountSupported) invalid(input.kind === 'months' ? 'months' : input.kind === 'hours' ? 'hours' : 'discipline', p(offer.pricing.status === 'quoted' ? 'unsupported' : 'quoteUnavailable'), 'gift-error');
     for (const id of ['giver', 'recipient']) if (!$(id).value.trim()) invalid(id, t(id + 'Required'));
     if (!$('email').checkValidity() || !input.email) invalid('email', t('emailInvalid'));
     if (!parseDate(input.date) || input.date < madridToday()) invalid('date', t(parseDate(input.date) ? 'datePast' : 'dateInvalid'));

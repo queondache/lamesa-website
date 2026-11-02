@@ -14,6 +14,7 @@ const apiOrigin = 'https://mesa-saas-backend.onrender.com', base = apiOrigin + '
 const storageKey = 'mesa:gift-purchase:v1:la-mesa', hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const mime = {'.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2'};
 const keys = ['months-1-vessels-es', 'months-2-vessels-es', 'months-1-wheel-es', 'months-1-tiles-en', 'months-1-vessels-ca', 'months-1-vessels-pt', 'single-modelado-es', 'single-torno-es', 'long-ca'];
+for (const hours of [8, 16, 24]) for (const locale of ['es', 'en', 'ca', 'pt']) keys.push('hours-' + hours + '-vessels-' + locale);
 const fixtures = new Map(keys.map(key => [key, rendererFixture(key)]));
 const noFalseNoCharge = text => assert.doesNotMatch(text, /Todavía no se ha cobrado|No payment has been taken yet|Encara no s’ha cobrat|Ainda não foi cobrado/i);
 const wait = async predicate => { for (let i = 0; i < 200; i++) { if (await predicate()) return; await new Promise(resolveWait => setTimeout(resolveWait, 25)); } assert.fail('Synthetic browser condition timed out'); };
@@ -68,6 +69,7 @@ test('owned purchase: actual browser, actual renderer bytes, explicit payment an
         const json = async (data, status = 200) => route.fulfill({status, headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify(status < 400 ? {data, error: null} : {data: null, error: data})});
         const bytes = async (bodyBytes, contentType) => route.fulfill({headers: {...headers, 'Content-Type': contentType}, body: bodyBytes});
         if (path.startsWith('/catalog?months=')) {
+          if (model.catalogOff) { await json({code: 'purchase_unavailable'}, 404); return; }
           assert.equal(token, undefined);
           const months = Number(new URL(url).searchParams.get('months'));
           if (model.delayedCatalog && months === 1 && model.calls.filter(call => call.path.startsWith('/catalog')).length > 1) {
@@ -77,7 +79,13 @@ test('owned purchase: actual browser, actual renderer bytes, explicit payment an
             finally { done(); }
             return;
           }
-          await json(catalogFixture(months)); return;
+          const catalog = catalogFixture(months);
+          if (model.hoursCatalogChange) {
+            const {mode, offerId} = model.hoursCatalogChange;
+            if (mode === 'removed') catalog.offers = catalog.offers.filter(offer => offer.offerId !== offerId);
+            else catalog.offers = catalog.offers.map(offer => offer.offerId === offerId ? {...catalog.offers.find(other => other.kind === 'hours' && other.rights.hours === 24), offerId, selection: {offerId}} : offer);
+          }
+          await json(catalog); return;
         }
         assert.ok(token);
         if (path === '/document.pdf') {
@@ -145,6 +153,7 @@ test('owned purchase: actual browser, actual renderer bytes, explicit payment an
     async function fill(page, key) {
       const fixture = fixtures.get(key), {selection, personalization: personal, chosenSendDate} = fixture.request;
       if (selection.months) { await page.locator('input[name=kind][value=months]').check(); await page.locator('#months').fill(String(selection.months)); }
+      else if (fixture.quote.snapshot.kind === 'hours') { await page.locator('input[name=kind][value=hours]').check(); await page.locator('#hours').selectOption(selection.offerId); }
       else { await page.locator('input[name=kind][value=single]').check(); await page.locator('#discipline').selectOption(selection.offerId); }
       await page.locator('input[name=design][value=' + personal.design + ']').check();
       for (const id of ['giver', 'recipient', 'dedication']) await page.locator('#' + id).fill(personal[id]);
@@ -169,7 +178,7 @@ test('owned purchase: actual browser, actual renderer bytes, explicit payment an
         const f = await scenario(item);
         try {
           assert.equal(await f.page.locator('#months').inputValue(), '1');
-          assert.equal(await f.page.locator('input[name=kind][value=hours]').isDisabled(), true); assert.equal(await f.page.locator('input[name=kind][value=credit]').isDisabled(), true);
+          assert.equal(await f.page.locator('input[name=kind][value=hours]').isDisabled(), false); assert.equal(await f.page.locator('input[name=kind][value=credit]').isDisabled(), true);
           const fixture = await fill(f.page, item.key);
           const svgResponse = f.page.waitForResponse(response => response.url() === base + '/preview.svg');
           await review(f.page);
@@ -319,6 +328,64 @@ test('owned purchase: actual browser, actual renderer bytes, explicit payment an
         assert.deepEqual(f.model.calls.find(call => call.path === '/prepare').body.selection, {offerId: 'months', months: 2});
         if (f.model.catalogDone) await f.model.catalogDone;
         assert.match(await f.page.locator('#total').textContent(), /220/); assert.equal(f.model.startCount, 0);
+      } finally { await f.close(); }
+    });
+    for (const hours of [8, 16, 24]) for (const language of ['es', 'en', 'ca', 'pt']) {
+      await t.test('HOURS ' + hours + '/' + language + ': real preview and owned restore without current catalog', async () => {
+        const f = await scenario({language, width: language === 'en' ? 390 : 1440, lostStart: hours === 8 && language === 'es', terminalFirst: hours === 24 && language === 'pt'});
+        try {
+          const key = 'hours-' + hours + '-vessels-' + language, fixture = await fill(f.page, key);
+          assert.equal(await f.page.locator('input[name=kind][value=credit]').isDisabled(), true);
+          const preview = f.page.waitForResponse(response => response.url().endsWith('/preview.svg'));
+          await review(f.page); assert.equal(hash(await (await preview).body()), fixture.svgSha256);
+          assert.deepEqual(await downloadHash(f.page, '#preview-pdf'), {hash: fixture.pdfSha256, name: 'gift-preview.pdf'});
+          assert.match(await f.page.locator('#recap-gift').textContent(), new RegExp(String(hours)));
+          assert.equal(f.model.calls.find(call => call.path === '/prepare').body.selection.offerId, fixture.request.selection.offerId);
+          assert.deepEqual(Object.keys(f.model.calls.find(call => call.path === '/prepare').body.selection), ['offerId']);
+          const saved = await f.page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), storageKey);f.model.catalogOff = true;
+          if (hours === 8 && language === 'es') {
+            await f.page.locator('#purchase').click(); await wait(async () => f.model.startCount === 1); await f.page.reload();
+            await wait(async () => (await f.page.locator('#review-status').textContent()).includes(purchaseMessages[language].unknown));
+            noFalseNoCharge(await f.page.locator('body').innerText()); assert.equal(f.model.startCount, 1);
+          } else if (hours === 24 && language === 'pt') {
+            await f.page.locator('#purchase').click(); await wait(async () => f.model.startCount === 1);
+            await wait(async () => !(await f.page.locator('#purchase').isDisabled())); await f.page.locator('#purchase').click(); await f.page.waitForURL('https://checkout.stripe.com/**');
+            assert.equal(f.model.startCount, 2);f.model.payment = 'registered';await f.page.goto(f.origin + '/regalos-preview.html?lang=' + language);
+            await wait(async () => await f.page.locator('#purchase-document').isVisible());assert.equal(f.model.startCount, 2);
+          } else {
+            await f.page.reload();await wait(async () => !(await f.page.locator('#preview-pdf').isDisabled()));
+            assert.equal(f.model.startCount, 0);assert.deepEqual(await downloadHash(f.page, '#preview-pdf'), {hash: fixture.pdfSha256, name: 'gift-preview.pdf'});
+          }
+          assert.equal(await f.page.locator('input[name=kind][value=hours]').isChecked(), true);
+          assert.match(await f.page.locator('#recap-gift').textContent(), new RegExp(String(hours)));
+          assert.equal(await f.page.evaluate(key => JSON.parse(sessionStorage.getItem(key)).token, storageKey), saved.token);
+          assert.equal(await f.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+        } finally { await f.close(); }
+      });
+    }
+    for (const mode of ['changed', 'removed']) await t.test('owned HOURS select uses frozen quote after current offering ' + mode, async () => {
+      const f = await scenario();
+      try {
+        const fixture = await fill(f.page, 'hours-8-vessels-es'); await review(f.page);
+        const before = await f.page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), storageKey), oldTotal = await f.page.locator('#total').textContent();
+        const oldLabel = await f.page.locator('#hours option:checked').textContent();
+        f.model.hoursCatalogChange = {mode, offerId: fixture.request.selection.offerId};await f.page.reload();
+        await wait(async () => !(await f.page.locator('#preview-pdf').isDisabled()));
+        assert.equal(await f.page.locator('#hours').isDisabled(), true);
+        assert.equal(await f.page.locator('#hours option').count(), 1);
+        assert.equal(await f.page.locator('#hours option:checked').textContent(), oldLabel);
+        assert.equal(await f.page.locator('#hours').inputValue(), fixture.request.selection.offerId);
+        assert.match(await f.page.locator('#recap-gift').textContent(), /8/);assert.equal(await f.page.locator('#total').textContent(), oldTotal);
+        assert.deepEqual(await f.page.evaluate(key => JSON.parse(sessionStorage.getItem(key)), storageKey), before);
+        assert.equal(f.model.commands.size, 1);assert.equal(f.model.startCount, 0);assert.equal(f.model.cancelCount, 0);
+        for (const call of f.model.calls.filter(call => call.path === '/prepare')) assert.deepEqual(call.body, fixture.request);
+        assert.deepEqual(await downloadHash(f.page, '#preview-pdf'), {hash: fixture.pdfSha256, name: 'gift-preview.pdf'});
+        if (mode === 'changed') {
+          await f.page.locator('#purchase-edit').click();await wait(async () => !(await f.page.locator('#hours').isDisabled()));
+          await wait(async () => (await f.page.locator('#hours option:checked').textContent()).includes('24'));
+          assert.equal(f.model.startCount, 0);assert.equal(f.model.cancelCount, 1);assert.equal(f.model.commands.size, 0);
+          assert.equal(await f.page.evaluate(key => sessionStorage.getItem(key), storageKey), null);
+        }
       } finally { await f.close(); }
     });
   } finally {

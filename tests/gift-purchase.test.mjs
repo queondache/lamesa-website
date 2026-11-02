@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {giftPurchaseConfig, resolveGiftPurchaseConfig} from '../js/gift-purchase-config.mjs';
-import {PurchaseApiError, createGiftPurchaseApi, parseCatalog, parseSummary, checkoutUrl, formatCents} from '../js/gift-purchase-api.mjs';
+import {PurchaseApiError, createGiftPurchaseApi, parseCatalog, parseSummary, parsePreparation, checkoutUrl, formatCents} from '../js/gift-purchase-api.mjs';
 import {createPurchaseSession} from '../js/gift-purchase-state.mjs';
 import {purchaseMessages} from '../js/gift-preview-i18n.mjs';
 
@@ -301,4 +301,29 @@ test('fresh GET unknown supersedes an old open URL and survives prepare ACK with
   assert.equal(session.get().status, 'unknown'); assert.equal(session.get().checkout?.checkoutUrl, undefined);
   assert.equal(session.get().canPay, false); assert.equal(await session.resume(), false);
   assert.equal(f.calls.some(call => call.name === 'start'), false);
+});
+
+for (const hours of [8, 16, 24]) test('HOURS ' + hours + ': strict canonical catalog/summary and fixed selection', () => {
+ const selection = {offerId: 'hours-' + hours}, rights = {hours}, q = {...quote, offerId: selection.offerId, snapshot: {version: 1, catalogVersion: quote.catalogVersion, kind: 'hours', hours}};
+ const offer = {offerId: selection.offerId, kind: 'hours', selection, rights, pricing: {status: 'quoted', nominalCents: '12000', payableCents: '10000', checkoutAmountSupported: true}};
+ assert.deepEqual(parseCatalog({catalogVersion: quote.catalogVersion, currency: 'EUR', defaultMonths: 1, offers: [offer]}).offers[0].selection, selection);
+ assert.deepEqual(parseSummary({...draft, quote: q}).quote.snapshot, q.snapshot);
+ assert.deepEqual(parsePreparation({...request, selection}).selection, selection);
+ for (const bad of [{...rights, hours: 7}, {...rights, hours: '8'}, {...rights, discipline: 'torno'}, {...rights, classTypeId: 'ct_private'}]) assert.throws(() => parseSummary({...draft, quote: {...q, snapshot: {...q.snapshot, ...bad}}}));
+ for (const extra of [{hours}, {amountCents: '1'}, {discipline: 'torno'}]) assert.throws(() => parsePreparation({...request, selection: {...selection, ...extra}}));
+});
+test('HOURS survives lost prepare/reload with its original command and exact request; no catalog or automatic charge', async () => {
+ const selection = {offerId: 'synthetic:hours-8'}, body = {...request, selection};
+ const hoursQuote = {...quote, offerId: selection.offerId, snapshot: {version: 1, catalogVersion: quote.catalogVersion, kind: 'hours', hours: 8}};
+ const summary = {...draft, quote: hoursQuote};
+ const f = setup({prepare: [unavailable(), summary], read: [{...summary, payment: 'unconfirmed'}], reconcile: [{outcome: 'unstarted', checkoutRevision: 4}], preview: [svg]});
+ const first = f.make(); first.setInput({...input(), kind: 'hours', offerId: selection.offerId}); await first.prepare(body);
+ const token = f.record().token; first.dispose(); const restored = f.make(); await restored.recover(); display(restored);
+ assert.equal(f.record().token, token); assert.deepEqual(restored.get().boundRequest, body); assert.equal(restored.get().summary.quote.snapshot.hours, 8);
+ assert.equal(restored.get().input.kind, 'hours'); assert.equal(restored.get().canPay, true);
+ assert.equal(f.calls.some(call => ['confirm', 'start'].includes(call.name)), false);
+});
+test('HOURS four-language rights promise alternation over one balance, with the existing six-month activation basis', () => {
+ const checks = {es: [/modelado.*torno/i, /único saldo/i], en: [/handbuilding.*wheel/i, /shared balance/i], ca: [/modelat.*torn/i, /únic saldo/i], pt: [/modelagem.*roda/i, /único saldo/i]};
+ for (const [lang, patterns] of Object.entries(checks)) for (const pattern of patterns) assert.match(purchaseMessages[lang].hoursRights, pattern);
 });
