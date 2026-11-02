@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -101,4 +102,14 @@ test('C5 explicit demonstration remains OFF with local assets, no tracking and d
   assert.match(html, /connect-src https:\/\/mesa-saas-backend\.onrender\.com;/);
   assert.match(html, /id="purchase-document"[^>]*disabled/);
   assert.doesNotMatch(read('js/gift-preview.mjs'), /https?:\/\/|\/api\/|window\.open|location\s*=/);
+});
+
+test('selector exports preserve the exact canonical ceramic scenes used by PDF3',()=>{
+  const expected={"vessels": "d433fd92edd44ff0f0e6e7c01cec62cc6c79af0d00843fa69c4b5ecdd174301c", "wheel": "e3abec61fe0c3cd349d29f5ad474e5fed588ef08b2cbff683ab036d4af4f5e21", "tiles": "0ecbafa437eef9f0b400f44cfdd744f24dc16656f0383b052a35596721f707e6"};
+  for(const [design,digest] of Object.entries(expected)){
+    const svg=read('images/gifts/'+design+'.svg');
+    assert.equal(createHash('sha256').update(svg).digest('hex'),digest,design);
+    assert.match(svg,/viewBox="0 0 600 280"/);assert.match(svg,/<clipPath/);
+    assert.doesNotMatch(svg,/<script|<foreignObject|(?:href|src)=["']https?:|<text/);
+  }
 });
