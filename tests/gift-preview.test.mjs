@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DEFAULT_GIFT, DESIGNS, LANGUAGES, initialLanguage, priceGift, parseDate, madridToday, addCalendarMonths, deliveryDetails, validatePersonalization, formatMoney, formatDate} from '../js/gift-preview-domain.mjs';
 import {messages, translate} from '../js/gift-preview-i18n.mjs';
+import {giftPurchaseConfig, resolveGiftPurchaseConfig} from '../js/gift-purchase-config.mjs';
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const now = new Date('2026-11-01T12:00:00Z');
 const delivery = (overrides = {}, clock = now) => deliveryDetails({email: 'example@example.test', date: '2026-11-01', deliveryTo: 'buyer', ...overrides}, clock);
@@ -90,10 +91,14 @@ test('C4 gift-languages: complete ES/EN/CA/PT dictionaries, query/document fallb
   assert.match(formatDate('2027-05-01', 'en'), /May/);
   assert.match(formatDate('2027-05-01', 'es'), /mayo/);
 });
-test('C5 isolated prototype: noindex, no external assets, tracking, purchase or voucher download', () => {
+test('C5 explicit demonstration remains OFF with local assets, no tracking and disabled purchase controls', () => {
   const html = read('regalos-preview.html');
   assert.match(html, /name="robots" content="noindex,nofollow"/);
   assert.match(html, /id="purchase"[^>]*disabled/);
-  assert.doesNotMatch(html, /https?:\/\/|\bdownload\b|action=|<iframe/);
+  assert.doesNotMatch(html, /(?:src|href)="https?:\/\/|\baction=|<iframe/);
+  assert.deepEqual(resolveGiftPurchaseConfig(), {mode: 'demo'});
+  assert.equal(giftPurchaseConfig.enabled, false); assert.equal(giftPurchaseConfig.releaseApproved, false);
+  assert.match(html, /connect-src https:\/\/mesa-saas-backend\.onrender\.com;/);
+  assert.match(html, /id="purchase-document"[^>]*disabled/);
   assert.doesNotMatch(read('js/gift-preview.mjs'), /https?:\/\/|\/api\/|window\.open|location\s*=/);
 });
