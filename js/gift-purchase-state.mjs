@@ -3,10 +3,10 @@ import {PurchaseApiError, commandToken, parsePreparation, parseSummary, sameValu
 const clone = value => JSON.parse(JSON.stringify(value));
 const inputKeys = ['kind', 'months', 'offerId', 'design', 'locale', 'giver', 'recipient', 'dedication', 'to', 'email', 'date', 'pageLanguage'];
 export function inputSnapshot(value) {
-  if (!value || typeof value !== 'object' || Object.keys(value).sort().join('|') !== [...inputKeys].sort().join('|') ||
-    !inputKeys.every(key => typeof value[key] === 'string' && value[key].length <= 50000) ||
-    !['months', 'single', 'hours', 'credit'].includes(value.kind) || !['vessels', 'wheel', 'tiles'].includes(value.design) ||
-    !['es', 'en', 'ca', 'pt'].includes(value.locale) || !['es', 'en', 'ca', 'pt'].includes(value.pageLanguage) || !['buyer', 'recipient'].includes(value.to)) throw new PurchaseApiError('stored_unavailable');
+  if (!value || typeof value !== 'object' || Object.keys(value).sort().join('|') !== [...inputKeys, ...(Object.hasOwn(value, 'buyerEmail') ? ['buyerEmail'] : [])].sort().join('|') ||
+    ![...inputKeys, ...(Object.hasOwn(value, 'buyerEmail') ? ['buyerEmail'] : [])].every(key => typeof value[key] === 'string' && value[key].length <= 50000) ||
+    !['months', 'single', 'hours', 'credit'].includes(value.kind) || !['vessels', 'wheel', 'tiles', 'yellow', 'postcard', 'ticket', 'letter'].includes(value.design) ||
+    !['es', 'en', 'ca', 'pt'].includes(value.locale) || !['es', 'en', 'ca', 'pt', 'it'].includes(value.pageLanguage) || !['buyer', 'recipient'].includes(value.to)) throw new PurchaseApiError('stored_unavailable');
   return clone(value);
 }
 function readRecord(text, scope) {

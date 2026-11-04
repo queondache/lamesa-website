@@ -35,7 +35,7 @@ export function parsePreparation(value) {
   const p = value.personalization;
   fields(p, ['design', 'locale', 'giver', 'recipient', 'dedication', 'delivery']);
   fields(p.delivery, ['to', 'email']);
-  if (!['vessels', 'wheel', 'tiles'].includes(p.design) || !['es', 'en', 'ca', 'pt'].includes(p.locale) ||
+  if (!['vessels', 'wheel', 'tiles', 'yellow', 'postcard', 'ticket', 'letter'].includes(p.design) || !['es', 'en', 'ca', 'pt'].includes(p.locale) ||
     !['giver', 'recipient', 'dedication'].every(key => typeof p[key] === 'string' && p[key].length <= 50000) ||
     !p.giver.trim() || !p.recipient.trim() || !['buyer', 'recipient'].includes(p.delivery.to) ||
     typeof p.delivery.email !== 'string' || p.delivery.email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(p.delivery.email)) fail();

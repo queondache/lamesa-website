@@ -1,3 +1,4 @@
+import {resolveGiftPurchaseConfig} from './gift-purchase-config.mjs';
 export const LESSON_GIFT_OFFERS = Object.freeze([[1,130],[2,240],[3,350],[6,650],[12,1100]].map(row=>Object.freeze(row)));
 const designs={yellow:'Giallo',postcard:'Cartolina',ticket:'Biglietto',letter:'Lettera'};
 const DEMO_CODE='ESEMPIO-NON-VALIDO',DEMO_LINK='esempio.invalid/'+DEMO_CODE;
@@ -34,6 +35,7 @@ export function renderGiftDesign(root,{design='yellow',months:count=1,recipient:
  root.dataset.design=design;root.replaceChildren(paper);
 }
 function init(){
+ document.getElementById('lesson-delivery-form')?.addEventListener('submit',event=>event.preventDefault());
  const root=document.getElementById('gift-design-preview');if(!root)return;
  let chosen=0,design='yellow',scrollBefore=0;
  const price=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n),duration=n=>n===1?'1 mese':n+' mesi';
@@ -47,4 +49,4 @@ function init(){
  const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);document.getElementById('delivery-date').min=tomorrow.getFullYear()+'-'+String(tomorrow.getMonth()+1).padStart(2,'0')+'-'+String(tomorrow.getDate()).padStart(2,'0');
  document.getElementById('gift-design-status').textContent='Grafica Giallo selezionata.';update();
 }
-if(typeof document!=='undefined')init();
+if(typeof document!=='undefined'){const config=resolveGiftPurchaseConfig();if(config.mode==='demo')init();else void import('./gift-lesson-purchase.mjs').then(({mountLessonGiftPurchase})=>mountLessonGiftPurchase(config));}
