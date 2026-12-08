@@ -475,6 +475,70 @@
     <priority>0.8</priority>
   </url>
 
+  <!-- Landing: Alquiler de vajilla (encargos) -->
+  <url>
+    <loc>https://lamesabcn.com/encargos/alquiler-vajilla.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://lamesabcn.com/encargos/alquiler-vajilla.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lamesabcn.com/en/encargos/tableware-rental.html"/>
+    <xhtml:link rel="alternate" hreflang="ca" href="https://lamesabcn.com/ca/encarrecs/lloguer-vaixella.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lamesabcn.com/encargos/alquiler-vajilla.html"/>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://lamesabcn.com/en/encargos/tableware-rental.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://lamesabcn.com/encargos/alquiler-vajilla.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lamesabcn.com/en/encargos/tableware-rental.html"/>
+    <xhtml:link rel="alternate" hreflang="ca" href="https://lamesabcn.com/ca/encarrecs/lloguer-vaixella.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lamesabcn.com/encargos/alquiler-vajilla.html"/>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://lamesabcn.com/ca/encarrecs/lloguer-vaixella.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://lamesabcn.com/encargos/alquiler-vajilla.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lamesabcn.com/en/encargos/tableware-rental.html"/>
+    <xhtml:link rel="alternate" hreflang="ca" href="https://lamesabcn.com/ca/encarrecs/lloguer-vaixella.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lamesabcn.com/encargos/alquiler-vajilla.html"/>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- Landing: Vajilla para restaurantes (encargos) -->
+  <url>
+    <loc>https://lamesabcn.com/encargos/restaurantes.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://lamesabcn.com/encargos/restaurantes.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lamesabcn.com/en/encargos/restaurants.html"/>
+    <xhtml:link rel="alternate" hreflang="ca" href="https://lamesabcn.com/ca/encarrecs/restaurants.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lamesabcn.com/encargos/restaurantes.html"/>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://lamesabcn.com/en/encargos/restaurants.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://lamesabcn.com/encargos/restaurantes.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lamesabcn.com/en/encargos/restaurants.html"/>
+    <xhtml:link rel="alternate" hreflang="ca" href="https://lamesabcn.com/ca/encarrecs/restaurants.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lamesabcn.com/encargos/restaurantes.html"/>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://lamesabcn.com/ca/encarrecs/restaurants.html</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://lamesabcn.com/encargos/restaurantes.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://lamesabcn.com/en/encargos/restaurants.html"/>
+    <xhtml:link rel="alternate" hreflang="ca" href="https://lamesabcn.com/ca/encarrecs/restaurants.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://lamesabcn.com/encargos/restaurantes.html"/>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
   <!-- Landing: Team Building -->
   <url>
     <loc>https://lamesabcn.com/team-building.html</loc>
