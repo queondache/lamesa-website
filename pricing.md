@@ -58,6 +58,11 @@
 - For: team building, birthdays, bachelorette parties and private groups.
 - Booking: via WhatsApp or email.
 
+## Handmade tableware for restaurants
+- Purchase: from €15 per piece (indicative starting price; the final quote depends on the piece, the quantity and the glaze). No minimum order, volume discounts on pieces of the same type, shipping across Europe.
+- Rental: from €2.50 per plate per month (indicative starting price). Periods of 4, 6 or 12 months; the longer the period, the lower the price per piece. Deposit of one month's fee, returned at the end. Breakages included up to 5% of the pieces. Barcelona area only, delivery and collection included.
+- Pages: https://lamesabcn.com/encargos/restaurantes.html · https://lamesabcn.com/encargos/alquiler-vajilla.html
+
 ## Contact & booking
 - Web: https://lamesabcn.com
 - WhatsApp: https://wa.me/34711552030
