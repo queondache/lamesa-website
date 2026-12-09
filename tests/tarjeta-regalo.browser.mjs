@@ -1,0 +1,141 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile, mkdir} from 'node:fs/promises';
+import {resolve, extname, sep, join} from 'node:path';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+// API sintetica: nessuna chiamata al backend reale né a Stripe. SVG/PDF finti servono solo al flusso UI.
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const base = 'https://mesa-saas-backend.onrender.com/api/public/studios/la-mesa/gift-purchase', clock = '2026-11-04T10:00:00.000Z';
+const mime = {'.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2'};
+const prices = {1: '13000', 2: '24000', 3: '35000', 6: '65000', 12: '110000'};
+const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#f7b137"/></svg>';
+const quote = months => ({offerId: 'months-' + months, catalogVersion: 'v1', currency: 'EUR', nominalCents: prices[months], payableCents: prices[months],
+  snapshot: {version: 1, catalogVersion: 'v1', kind: 'months', months, lessonsPerMonth: 4, lessonMinutes: 120, disciplineChoice: 'recipient'}});
+
+test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeout: 180000}, async t => {
+  const server = createServer(async (req, res) => {
+    try {
+      const path = resolve(root, '.' + decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname));
+      if (!path.startsWith(root + sep)) { res.writeHead(403).end(); return; }
+      res.writeHead(200, {'Content-Type': mime[extname(path)] ?? 'application/octet-stream', 'Cache-Control': 'no-store'}); res.end(await readFile(path));
+    } catch { res.writeHead(404).end(); }
+  });
+  let browser;
+  try {
+    await new Promise((yes, no) => { server.once('error', no); server.listen(0, '127.0.0.1', yes); });
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    const module = process.env.PLAYWRIGHT_MODULE || '/home/andrea/.npm/_npx/9833c18b2d85bc59/node_modules/playwright';
+    const {chromium} = await import(pathToFileURL(resolve(module, 'index.mjs')).href);
+    browser = await chromium.launch({headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || '/home/andrea/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell'});
+
+    async function scenario({width, mode = 'live', catalogStatus = 200}) {
+      const context = await browser.newContext({viewport: {width, height: width === 390 ? 844 : 1100}, timezoneId: 'Europe/Madrid', reducedMotion: 'reduce'});
+      const page = await context.newPage(); page.setDefaultTimeout(10000); await page.clock.install({time: new Date(clock)});
+      const model = {calls: [], errors: [], remote: [], starts: 0, commands: new Map()};
+      page.on('pageerror', error => model.errors.push(error.message));
+      page.on('console', message => { if (message.type() === 'error' && !(catalogStatus !== 200 && /status of 503/.test(message.text()))) model.errors.push(message.text()); });
+      await context.addInitScript(() => document.addEventListener('securitypolicyviolation', event => console.error('CSP violation: ' + event.violatedDirective + ' ' + event.blockedURI)));
+      const summary = command => ({phase: command.confirmed ? 'summary_confirmed' : 'draft', summaryRevision: 1, quote: quote(command.request.selection.months),
+        delivery: {chosenSendDate: command.request.chosenSendDate, mode: 'after_payment', scheduledAt: null}, expiresAt: '2026-11-09T10:00:00.000Z',
+        orderId: command.confirmed ? 'order_synthetic' : null, summaryConfirmedAt: command.confirmed ? clock : null});
+      await context.route('**/*', async route => {
+        const request = route.request(), url = request.url();
+        if (url === origin + '/js/gift-purchase-config.mjs') {
+          const source = await readFile(join(root, 'js/gift-purchase-config.mjs'), 'utf8'), pattern = /mode: '(?:demo|live)', enabled: (?:true|false), releaseApproved: (?:true|false)/;
+          assert.match(source, pattern);
+          const wanted = mode === 'live' ? "mode: 'live', enabled: true, releaseApproved: true" : "mode: 'demo', enabled: false, releaseApproved: false";
+          await route.fulfill({contentType: 'text/javascript', body: source.replace(pattern, wanted)}); return;
+        }
+        if (url.startsWith(origin + '/')) { await route.continue(); return; }
+        if (url.startsWith('https://checkout.stripe.com/')) { await route.fulfill({contentType: 'text/html', body: '<!doctype html><title>Pago simulado</title>'}); return; }
+        if (!url.startsWith(base)) { model.remote.push(url); await route.abort('blockedbyclient'); return; }
+        const headers = {'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Authorization,Content-Type', 'Cache-Control': 'no-store'};
+        if (request.method() === 'OPTIONS') { await route.fulfill({status: 204, headers}); return; }
+        const path = url.slice(base.length), token = request.headers().authorization?.replace(/^Bearer /, ''), body = request.postData() ? JSON.parse(request.postData()) : undefined;
+        model.calls.push({path, body});
+        const json = (data, status = 200) => route.fulfill({status, headers: {...headers, 'Content-Type': 'application/json'}, body: JSON.stringify(status < 400 ? {data, error: null} : {data: null, error: data})});
+        if (path.startsWith('/catalog?months=')) {
+          if (catalogStatus !== 200) { await json({code: 'purchase_unavailable'}, catalogStatus); return; }
+          const months = Number(new URL(url).searchParams.get('months')), q = quote(months), {version: _v, catalogVersion: _c, kind, ...rights} = q.snapshot;
+          await json({catalogVersion: 'v1', currency: 'EUR', defaultMonths: 1, offers: [{offerId: q.offerId, kind, selection: {offerId: q.offerId, months}, rights,
+            pricing: {status: 'quoted', nominalCents: q.nominalCents, payableCents: q.payableCents, checkoutAmountSupported: true}}]}); return;
+        }
+        if (path === '/prepare') { if (!model.commands.has(token)) model.commands.set(token, {request: body, confirmed: false}); await json(summary(model.commands.get(token))); return; }
+        const command = model.commands.get(token); if (!command) { await json({code: 'purchase_unavailable'}, 404); return; }
+        if (path === '') { await json({...summary(command), payment: 'unconfirmed'}); return; }
+        if (path === '/preview.svg') { await route.fulfill({headers: {...headers, 'Content-Type': 'image/svg+xml'}, body: svg}); return; }
+        if (path === '/confirm') { command.confirmed = true; await json({...summary(command), outcome: 'confirmed'}); return; }
+        if (path === '/checkout' || path === '/checkout/reconcile') { await json({outcome: model.starts ? 'open' : 'unstarted', checkoutRevision: 1}); return; }
+        if (path === '/checkout/start') { model.starts++; await json({outcome: 'open', checkoutRevision: 1, checkoutUrl: 'https://checkout.stripe.com/c/pay/synthetic'}); return; }
+        assert.fail('Unexpected synthetic endpoint ' + path);
+      });
+      await page.goto(origin + '/tarjeta-regalo.html');
+      const overflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      const shot = async name => { if (process.env.TARJETA_ARTIFACT_DIR) { await mkdir(process.env.TARJETA_ARTIFACT_DIR, {recursive: true}); await page.screenshot({path: join(process.env.TARJETA_ARTIFACT_DIR, name + '-' + width + '.png'), fullPage: true}); } };
+      const clean = async () => { assert.deepEqual(model.errors, []); assert.deepEqual(model.remote, []); await context.close(); };
+      return {context, page, model, overflow, shot, clean};
+    }
+
+    for (const width of [390, 1440]) await t.test('purchase flow at ' + width + 'px', async () => {
+      const f = await scenario({width}); const {page, model} = f;
+      try {
+        await page.waitForFunction(() => document.body.dataset.giftMode === 'live' && document.querySelectorAll('.offer:enabled').length === 5);
+        assert.equal((await page.locator('.offer').first().textContent()).replace(/\s/g, ' '), '1 mes130,00 €');
+        assert.equal(await page.locator('#gift-availability').isVisible(), false);
+        assert.equal(await f.overflow(), true); await f.shot('producto');
+        await page.locator('.offer[data-months="3"]').click();
+        assert.equal(await page.locator('#included').textContent(), '12 clases de 2 horas');
+        await page.locator('input[name=gift-design][value="postcard"]').check();
+        await page.locator('#recipient').fill('Lucía'); await page.locator('#sender').fill('Marta'); await page.locator('#dedication').fill('Para ti, con cariño');
+        const preview = await page.locator('#gift-design-preview').innerText();
+        assert.match(preview, /Lucía/); assert.match(preview, /Para ti, con cariño/); assert.match(preview, /3 meses/); assert.match(preview, /CÓDIGO-DE-EJEMPLO/);
+        assert.doesNotMatch(preview, /ESEMPIO|esempio/);
+        assert.equal(await f.overflow(), true);
+        await page.locator('[data-checkout]:visible').first().click();
+        assert.equal(await page.locator('#checkout-title').textContent(), '¿A quién se la enviamos?');
+        assert.match(await page.locator('.checkout-summary').innerText(), /3 meses[\s\S]*12 clases de 2 horas[\s\S]*350,00\s€/);
+        await page.locator('#buyer-email').fill('buyer@example.invalid'); await page.locator('#recipient-email').fill('lucia@example.invalid');
+        assert.equal(await page.locator('#lesson-status').textContent(), 'Rellena tus datos y revisa el regalo antes de pagar.');
+        await page.locator('#lesson-review').click();
+        await page.waitForFunction(() => !document.querySelector('#lesson-pay').disabled);
+        assert.equal(await page.locator('#lesson-status').textContent(), 'Revisa la vista previa y el resumen. El pago solo empieza cuando lo confirmes.');
+        assert.equal(await page.locator('#lesson-server-preview').isVisible(), true);
+        const prepared = model.calls.find(call => call.path === '/prepare').body;
+        assert.deepEqual(prepared.selection, {offerId: 'months-3', months: 3});
+        assert.equal(prepared.personalization.locale, 'es'); assert.equal(prepared.personalization.design, 'postcard');
+        assert.deepEqual(prepared.personalization.delivery, {to: 'recipient', email: 'lucia@example.invalid'});
+        assert.equal(await f.overflow(), true); await f.shot('revision');
+        assert.equal(model.starts, 0);
+        await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**'); assert.equal(model.starts, 1);
+        await f.clean();
+      } finally { await f.context.close(); }
+    });
+
+    await t.test('server unavailable (503): gentle Spanish notice and disabled buttons, no technical error', async () => {
+      const f = await scenario({width: 390, catalogStatus: 503}); const {page, model} = f;
+      try {
+        await page.waitForFunction(() => !document.querySelector('#gift-availability').hidden);
+        const notice = await page.locator('#gift-availability').textContent();
+        assert.match(notice, /^La tarjeta regalo estará disponible muy pronto\./);
+        assert.doesNotMatch(await page.locator('body').innerText(), /503|error|server|unavailable/i);
+        for (const button of await page.locator('[data-checkout]').all()) assert.equal(await button.isDisabled(), true);
+        assert.equal(await page.locator('.offer:enabled').count(), 0);
+        assert.equal(model.calls.some(call => call.path === '/prepare'), false);
+        assert.equal(await f.overflow(), true); await f.shot('no-disponible');
+        await f.clean();
+      } finally { await f.context.close(); }
+    });
+
+    await t.test('demo mode still works on the Spanish page with zero API calls', async () => {
+      const f = await scenario({width: 1440, mode: 'demo'}); const {page, model} = f;
+      try {
+        await page.waitForFunction(() => document.querySelectorAll('.offer').length === 5);
+        assert.equal((await page.locator('.offer').nth(1).textContent()).replace(/\s/g, ' '), '2 meses240 €');
+        assert.equal(await page.locator('#gift-design-status').textContent(), 'Diseño Amarillo seleccionado.');
+        await page.locator('.offer').nth(3).click(); assert.equal(await page.locator('#included').textContent(), '24 clases de 2 horas');
+        assert.equal(model.calls.length, 0); await f.clean();
+      } finally { await f.context.close(); }
+    });
+  } finally { await browser?.close(); await new Promise(done => server.close(done)); }
+});

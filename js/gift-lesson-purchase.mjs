@@ -2,6 +2,7 @@ import {createGiftPurchaseApi, formatCents, PurchaseApiError} from './gift-purch
 import {createPurchaseSession} from './gift-purchase-state.mjs';
 import {madridToday, parseDate} from './gift-preview-domain.mjs';
 import {renderGiftDesign} from './gift-lesson-designs.mjs';
+import {LESSON_COPY, lessonCopy} from './gift-lesson-copy.mjs';
 
 export const LESSON_MONTHS = Object.freeze([1, 2, 3, 6, 12]);
 export function lessonSessionConfig(config) {
@@ -25,41 +26,19 @@ export function lessonPreparation(input, offer, today = madridToday()) {
   return {selection: {...offer.selection}, personalization: {design: input.design, locale: 'es', giver: input.giver,
     recipient: input.recipient, dedication: input.dedication, delivery: {to: input.to, email: input.email}}, chosenSendDate: input.date};
 }
-const messages = {
- loading: 'Caricamento del listino verificato…', ready: 'Inserisci i dati e controlla il regalo prima del pagamento.',
- unavailable: 'Non è stato possibile verificare il regalo. Riprova con Verifica lo stato.',
- catalog: 'Questo taglio non è disponibile nel listino verificato. Nessun pagamento è stato avviato da questa scelta.',
- invalid_body: 'Controlla nome del destinatario, mittente, email e data. Il regalo non è ancora pronto per la conferma.',
- storage: 'Il browser non conserva la richiesta. Abilita l’archiviazione della sessione prima di continuare.',
- stored_unavailable: 'La richiesta salvata non è leggibile. Non viene sostituita con un nuovo acquisto.',
- busy: 'Verifica in corso…', matched: 'Controlla l’anteprima e il riepilogo. Il pagamento parte solo con la tua conferma.',
- preview_unavailable: 'L’anteprima server non è stata visualizzata. Verifica lo stato prima di confermare.',
- expired: 'La richiesta di acquisto è scaduta. Non è la scadenza del buono.',
- revision_required: 'Il riepilogo è cambiato. Verifica lo stato e controlla la nuova anteprima prima di confermare.',
- registered: 'Pagamento registrato. Il buono PDF può essere scaricato.',
- registration_pending: 'Pagamento in registrazione. Verifica lo stato; non avviare un altro acquisto.',
- unknown: 'L’esito del pagamento non è ancora verificato. Verifica lo stato senza avviare un nuovo acquisto.',
- prepared: 'L’esito del pagamento non è ancora verificato. Verifica lo stato.',
- open: 'È disponibile un pagamento da continuare. Il pulsante verifica nuovamente lo stato prima di aprirlo.',
- closed_unpaid: 'Il pagamento precedente risulta chiuso senza pagamento. Puoi riprovare esplicitamente sulla stessa richiesta.',
- not_created: 'Il server conferma che il pagamento non è stato creato. Puoi riprovare esplicitamente sulla stessa richiesta.',
- attention: 'Il pagamento richiede una verifica. Non avviare un altro acquisto.',
- document_updating: 'Il documento è in aggiornamento. Verifica lo stato e riprova il download.',
- document_unavailable: 'Il documento non è disponibile. Verifica lo stato e riprova il download.',
- checkout_unavailable: 'Il pagamento non è disponibile. Verifica lo stato prima di riprovare.',
- purchase_conflict: 'La richiesta è già in lavorazione. Verifica lo stato per continuare.',
- needs_cancel: 'Per cambiare un regalo già verificato usa Modifica il regalo e attendi la conferma.',
- needs_recovery: 'Verifica lo stato della richiesta prima di continuare.',
- pending_candidate: 'Una richiesta precedente è ancora da verificare. Usa Verifica lo stato.',
-};
+// Testi italiani conservati per compatibilità; la pagina usa lessonCopy(document).messages.
+const messages = LESSON_COPY.it.messages;
 export function mountLessonGiftPurchase(config, root = document, win = window) {
+  const copy = lessonCopy(root), messages = copy.messages;
   const $ = id => root.getElementById(id), controls = () => root.querySelectorAll('#personalizza input,#personalizza textarea,#lesson-delivery-form input,#lesson-delivery-form select');
   const livePanel = $('lesson-live'); livePanel.hidden = false;
   const lifecycle = new AbortController(), on = (target, name, listener) => target.addEventListener(name, listener, {signal: lifecycle.signal});
   root.body.dataset.giftMode = config.mode;
   const text = (id, value) => { $(id).textContent = value; };
+  // Avviso gentile sulla pagina prodotto quando la vendita non è disponibile (solo se la pagina ha il contenitore).
+  function showAvailability(message) { const node = $('gift-availability'); if (!node) return; node.textContent = message ?? ''; node.hidden = !message; }
   if (config.mode !== 'live') {
-    text('lesson-status', 'Acquisto non attivo.');
+    text('lesson-status', copy.purchaseOff); showAvailability(copy.purchaseOff);
     for (const button of root.querySelectorAll('[data-checkout],.lesson-actions button')) button.disabled = true;
     return () => lifecycle.abort();
   }
@@ -68,8 +47,8 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
   const temporaryUrls = new Set(), requests = new AbortController();
   $('buyer-email').required = true; $('recipient-email').required = false;
   $('delivery-date').min = madridToday();
-  root.querySelector('.demo-stop').hidden = true;
-  root.querySelector('.review span').textContent = 'Collaudo acquisto · invio email non attivo';
+  const demoStop = root.querySelector('.demo-stop'); if (demoStop) demoStop.hidden = true;
+  const banner = root.querySelector('.review span'); if (banner && copy.testBanner) banner.textContent = copy.testBanner;
   const buttonFor = months => root.querySelector('.offer[data-months="' + months + '"]');
   const offer = () => lessonCatalogOffer(catalog.get(selectedMonth), selectedMonth);
   function capture() {
@@ -78,7 +57,7 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
       design: root.querySelector('input[name="gift-design"]:checked')?.value ?? 'yellow', locale: 'es',
       giver: $('sender').value, recipient: $('recipient').value, dedication: $('dedication').value,
       to: recipientEmail ? 'recipient' : 'buyer', email: recipientEmail || $('buyer-email').value,
-      buyerEmail: $('buyer-email').value, date: $('delivery').value === 'future' ? $('delivery-date').value : madridToday(), pageLanguage: 'it'};
+      buyerEmail: $('buyer-email').value, date: $('delivery').value === 'future' ? $('delivery-date').value : madridToday(), pageLanguage: copy.pageLanguage};
   }
   function applyInput(input, bound) {
     selectedMonth = Number(bound?.selection.months ?? input.months);
@@ -116,14 +95,19 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     for (const months of LESSON_MONTHS) {
       const button = buttonFor(months), item = lessonCatalogOffer(catalog.get(months), months), quoted = item?.pricing.status === 'quoted' ? item.pricing : null;
       button.setAttribute('aria-pressed', String(selectedMonth === months)); button.disabled = locked || !item || !quoted?.checkoutAmountSupported;
-      button.querySelector('.offerprice').textContent = quoted ? formatCents(quoted.payableCents, 'it') : '—';
+      button.querySelector('.offerprice').textContent = quoted ? formatCents(quoted.payableCents, copy.numberLocale) : '—';
     }
+    // Nessuna durata acquistabile dopo il caricamento (503, catalogo non pronto, ambiguo): vendita non disponibile.
+    const saleUnavailable = !catalogPending && !view.hasCommand && !LESSON_MONTHS.some(months => {
+      const item = lessonCatalogOffer(catalog.get(months), months); return item?.pricing.status === 'quoted' && item.pricing.checkoutAmountSupported; });
+    for (const button of root.querySelectorAll('[data-checkout]')) button.disabled = saleUnavailable;
+    showAvailability(saleUnavailable ? messages.catalog_unavailable : null);
     const selected = offer(), price = view.summary?.quote ?? (selected?.pricing.status === 'quoted' ? selected.pricing : null);
-    for (const node of root.querySelectorAll('.price')) node.textContent = price ? formatCents(price.payableCents, 'it') : '—';
+    for (const node of root.querySelectorAll('.price')) node.textContent = price ? formatCents(price.payableCents, copy.numberLocale) : '—';
     const months = view.summary?.quote.snapshot.months ?? selectedMonth;
-    for (const node of root.querySelectorAll('.duration')) node.textContent = months === 1 ? '1 mese' : months + ' mesi';
-    for (const node of root.querySelectorAll('.gift-lessons')) node.textContent = months * 4 + ' lezioni';
-    text('included', months * 4 + ' lezioni da 2 ore');
+    for (const node of root.querySelectorAll('.duration')) node.textContent = copy.duration(months);
+    for (const node of root.querySelectorAll('.gift-lessons')) node.textContent = copy.lessons(months);
+    text('included', copy.included(months));
     $('gift-design-preview').hidden = view.hasCommand;
     if (!view.hasCommand) renderGiftDesign($('gift-design-preview'), {design: capture().design, months: selectedMonth, recipient: $('recipient').value, giver: $('sender').value, dedication: $('dedication').value});
     showServerPreview(view);
@@ -131,22 +115,22 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     $('lesson-review').hidden = Boolean(view.boundRequest && view.matched && !view.error);
     $('lesson-review').disabled = !usable || (!view.hasCommand && (catalogPending || !selected || selected.pricing.status !== 'quoted' || !selected.pricing.checkoutAmountSupported));
     $('lesson-pay').hidden = view.status === 'registered'; $('lesson-pay').disabled = view.status === 'open' ? !usable : !(view.canPay || view.canRetry);
-    text('lesson-pay', view.status === 'open' ? 'Continua il pagamento' : view.canRetry ? 'Riprova lo stesso pagamento' : 'Conferma e vai al pagamento');
+    text('lesson-pay', view.status === 'open' ? copy.payOpen : view.canRetry ? copy.payRetry : copy.pay);
     $('lesson-recover').hidden = !view.hasCommand; $('lesson-recover').disabled = !usable;
-    text('lesson-recover', view.cancelPending ? 'Riprova la modifica' : 'Verifica lo stato');
+    text('lesson-recover', view.cancelPending ? copy.recoverCancel : copy.recover);
     $('lesson-edit').hidden = !view.hasCommand; $('lesson-edit').disabled = !view.canCancel;
     $('lesson-preview-pdf').disabled = !usable || !view.matched;
     $('lesson-document').hidden = view.status !== 'registered'; $('lesson-document').disabled = !view.canDownload;
     let message = view.busy ? messages.busy : view.storageBlocked ? messages[view.error] ?? messages.storage : view.expired ? messages.expired :
-      messages[view.status] ?? (view.error ? messages[view.error] ?? messages.unavailable : view.matched ? messages.matched : catalogPending ? messages.loading : !selected ? messages.catalog : messages.ready);
+      messages[view.status] ?? (view.error ? messages[view.error] ?? messages.unavailable : view.matched ? messages.matched : catalogPending ? messages.loading : saleUnavailable ? messages.catalog_unavailable : !selected ? messages.catalog : messages.ready);
     if (view.status === 'registered' && view.error?.startsWith('document_')) message += ' ' + (messages[view.error] ?? messages.document_unavailable);
     text('lesson-status', message); $('lesson-status').dataset.error = String(Boolean(view.error || view.storageBlocked));
-    text('lesson-preview-note', view.matched ? 'Anteprima server del regalo verificato. Controllala prima di confermare.' : 'L’anteprima server deve essere caricata prima di confermare.');
+    text('lesson-preview-note', view.matched ? copy.previewMatched : copy.previewPending);
     livePanel.setAttribute('aria-busy', String(view.busy));
   }
   const offers = $('offers'); offers.replaceChildren(...LESSON_MONTHS.map((months, index) => {
     const button = root.createElement('button'); button.type = 'button'; button.className = 'offer'; button.dataset.index = String(index); button.dataset.months = String(months);
-    const title = root.createElement('span'); title.className = 'month'; title.textContent = months === 1 ? '1 mese' : months + ' mesi';
+    const title = root.createElement('span'); title.className = 'month'; title.textContent = copy.duration(months);
     const price = root.createElement('span'); price.className = 'offerprice'; price.textContent = '—'; button.append(title, price);
     on(button, 'click', () => { selectedMonth = months; session.setInput(capture()); render(); }); return button;
   }));
@@ -178,8 +162,8 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     const link = root.createElement('a'); link.href = url; link.download = name; link.referrerPolicy = 'no-referrer'; root.body.append(link); link.click(); link.remove();
     win.setTimeout(() => { win.URL.revokeObjectURL(url); temporaryUrls.delete(url); }, 60000);
   }
-  on($('lesson-preview-pdf'), 'click', async () => download(await session.previewPdf(), 'anteprima-buono.pdf'));
-  on($('lesson-document'), 'click', async () => download(await session.document(), 'buono-regalo.pdf'));
+  on($('lesson-preview-pdf'), 'click', async () => download(await session.previewPdf(), copy.previewFile));
+  on($('lesson-document'), 'click', async () => download(await session.document(), copy.documentFile));
   const timer = win.setInterval(render, 1000);
   on(win, 'pagehide', () => { disposed = true; lifecycle.abort(); requests.abort(); session.dispose(); win.clearInterval(timer); imageGeneration++; if (previewUrl) win.URL.revokeObjectURL(previewUrl); for (const url of temporaryUrls) win.URL.revokeObjectURL(url); temporaryUrls.clear(); });
   // Must outlive pagehide: that event aborts the ordinary UI listeners.
