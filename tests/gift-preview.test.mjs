@@ -97,8 +97,9 @@ test('C5 explicit demonstration remains OFF with local assets, no tracking and d
   assert.match(html, /name="robots" content="noindex,nofollow"/);
   assert.match(html, /id="purchase"[^>]*disabled/);
   assert.doesNotMatch(html, /(?:src|href)="https?:\/\/|\baction=|<iframe/);
-  assert.deepEqual(resolveGiftPurchaseConfig(), {mode: 'demo'});
-  assert.equal(giftPurchaseConfig.enabled, false); assert.equal(giftPurchaseConfig.releaseApproved, false);
+  // Default ora live (vendita accesa); la dimostrazione resta raggiungibile solo con la configurazione demo esplicita.
+  assert.deepEqual(resolveGiftPurchaseConfig({...giftPurchaseConfig, mode: 'demo', enabled: false, releaseApproved: false}), {mode: 'demo'});
+  assert.equal(giftPurchaseConfig.enabled, true); assert.equal(giftPurchaseConfig.releaseApproved, true);
   assert.match(html, /connect-src https:\/\/mesa-saas-backend\.onrender\.com;/);
   assert.match(html, /id="purchase-document"[^>]*disabled/);
   assert.doesNotMatch(read('js/gift-preview.mjs'), /https?:\/\/|\/api\/|window\.open|location\s*=/);

@@ -39,8 +39,10 @@ test('C2/C4/C5 gift preview: real desktop/mobile, safe personalization, independ
           page.on('pageerror', error => errors.push(error.message));
           page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
           page.on('response', response => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`); });
-          await context.route('**/*', route => {
+          await context.route('**/*', async route => {
             const url = new URL(route.request().url());
+            // Il default ora è live: questo test prova la modalità demo esplicita servendo la config demo.
+            if (url.origin === origin && url.pathname === '/js/gift-purchase-config.mjs') { const source = await readFile(resolve(root, 'js/gift-purchase-config.mjs'), 'utf8'); assert.match(source, /mode: '(?:demo|live)', enabled: (?:true|false), releaseApproved: (?:true|false)/); return route.fulfill({contentType: 'text/javascript', body: source.replace(/mode: '(?:demo|live)', enabled: (?:true|false), releaseApproved: (?:true|false)/, "mode: 'demo', enabled: false, releaseApproved: false")}); }
             if (url.origin !== origin || /\/api(?:\/|$)/.test(url.pathname)) { blocked.push(url.href); return route.abort(); }
             return route.continue();
           });

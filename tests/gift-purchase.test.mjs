@@ -42,14 +42,16 @@ function setup(steps, storage = memory()) {
 }
 const display = session => session.displayed(session.get().preview.serial);
 const json = (data, status = 200) => new Response(JSON.stringify(status < 400 ? {data, error: null} : {data: null, error: data}), {status, headers: {'Content-Type': 'application/json'}});
-test('release gate is independent/default OFF; malformed config never makes a request', () => {
-  assert.deepEqual(resolveGiftPurchaseConfig(), {mode: 'demo'});
-  for (const changed of [{enabled: 'true'}, {mode: 'live'}, {mode: 'live', enabled: true, releaseApproved: true, apiBase: 'https://evil.invalid/api'},
+test('release gate is independent/default LIVE only with all three flags; malformed config never makes a request', () => {
+  assert.equal(resolveGiftPurchaseConfig().mode, 'live');
+  assert.deepEqual(resolveGiftPurchaseConfig({...giftPurchaseConfig, mode: 'demo', enabled: false, releaseApproved: false}), {mode: 'demo'});
+  for (const changed of [{enabled: false}, {releaseApproved: false}, {mode: 'demo'}]) assert.deepEqual(resolveGiftPurchaseConfig({...giftPurchaseConfig, ...changed}), {mode: 'off'});
+  for (const changed of [{enabled: 'true'}, {mode: 'live', releaseApproved: false}, {mode: 'live', enabled: false, releaseApproved: true}, {mode: 'live', enabled: true, releaseApproved: true, apiBase: 'https://evil.invalid/api'},
     {mode: 'live', enabled: true, releaseApproved: true, studioSlug: 'other'}, {mode: 'live', enabled: true, releaseApproved: true, query: 'override'}]) {
     assert.deepEqual(resolveGiftPurchaseConfig({...giftPurchaseConfig, ...changed}), {mode: 'off'});
   }
   let calls = 0;
-  assert.throws(() => createGiftPurchaseApi(giftPurchaseConfig, {fetchImpl: () => { calls++; }}));
+  assert.throws(() => createGiftPurchaseApi({...giftPurchaseConfig, mode: 'demo', enabled: false, releaseApproved: false}, {fetchImpl: () => { calls++; }}));
   assert.equal(calls, 0);
 });
 test('real catalog whitelists canonical rights, quantities and exact amounts; no invented fallback', () => {

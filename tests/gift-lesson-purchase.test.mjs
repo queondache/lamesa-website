@@ -30,8 +30,10 @@ test('new Italian input storage preserves buyer email without changing legacy re
  const config=resolveGiftPurchaseConfig({...giftPurchaseConfig,mode:'live',enabled:true,releaseApproved:true}),scoped=lessonSessionConfig(config);
  assert.equal(scoped.scope,config.scope);assert.equal(scoped.storageKey,config.storageKey+':lessons-v2');assert.notEqual(scoped.storageKey,config.storageKey);
 });
-test('default release config stays demo and CSP permits only the existing backend plus local blob preview',()=>{
- assert.deepEqual(resolveGiftPurchaseConfig(),{mode:'demo'});const html=readFileSync(new URL('../lezioni.html',import.meta.url),'utf8');
+test('default release config is live (sale switched on), demo stays reachable, CSP permits only the existing backend plus local blob preview',()=>{
+ assert.deepEqual(resolveGiftPurchaseConfig(),{mode:'live',apiBase:'https://mesa-saas-backend.onrender.com/api',studioSlug:'la-mesa',scope:'https://mesa-saas-backend.onrender.com/api|la-mesa',storageKey:'mesa:gift-purchase:v1:la-mesa'});
+ assert.deepEqual(resolveGiftPurchaseConfig({...giftPurchaseConfig,mode:'demo',enabled:false,releaseApproved:false}),{mode:'demo'});
+ assert.deepEqual(resolveGiftPurchaseConfig({...giftPurchaseConfig,enabled:false}),{mode:'off'});const html=readFileSync(new URL('../lezioni.html',import.meta.url),'utf8');
  assert.match(html,/connect-src https:\/\/mesa-saas-backend\.onrender\.com;/);assert.match(html,/img-src 'self' blob:/);assert.match(html,/form-action 'none'/);assert.doesNotMatch(html,/onsubmit=/);
  assert.match(html,/Invio email non attivo in questo collaudo/);
 });

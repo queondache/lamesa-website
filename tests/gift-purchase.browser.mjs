@@ -51,9 +51,9 @@ test('owned purchase: actual browser, actual renderer bytes, explicit payment an
         const request = route.request(), url = request.url(); model.urls.push(url);
         if (url === origin + '/js/gift-purchase-config.mjs') {
           const source = await readFile(resolve(root, 'js/gift-purchase-config.mjs'), 'utf8');
-          assert.ok(source.includes("mode: 'demo', enabled: false, releaseApproved: false"));
+          assert.match(source, /mode: '(?:demo|live)', enabled: (?:true|false), releaseApproved: (?:true|false)/);
           // Intercept only this module. No runtime flag/backdoor is added to production.
-          await route.fulfill({contentType: 'text/javascript', body: source.replace("mode: 'demo', enabled: false, releaseApproved: false", "mode: 'live', enabled: true, releaseApproved: true")}); return;
+          await route.fulfill({contentType: 'text/javascript', body: source.replace(/mode: '(?:demo|live)', enabled: (?:true|false), releaseApproved: (?:true|false)/, "mode: 'live', enabled: true, releaseApproved: true")}); return;
         }
         if (url.startsWith(origin + '/')) { await route.continue(); return; }
         if (url.startsWith('https://checkout.stripe.com/')) {

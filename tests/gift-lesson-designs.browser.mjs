@@ -31,8 +31,10 @@ test('four approved lesson designs: personalization, keyboard, all durations and
       page.on('pageerror', e => errors.push(e.message));
       page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
       page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
-      await context.route('**/*', route => {
+      await context.route('**/*', async route => {
         const u = new URL(route.request().url());
+        // Il default ora è live: questo test prova la modalità demo esplicita servendo la config demo.
+        if (u.origin === origin && u.pathname === '/js/gift-purchase-config.mjs') { const source = await readFile(resolve(root, 'js/gift-purchase-config.mjs'), 'utf8'); assert.match(source, /mode: '(?:demo|live)', enabled: (?:true|false), releaseApproved: (?:true|false)/); return route.fulfill({contentType: 'text/javascript', body: source.replace(/mode: '(?:demo|live)', enabled: (?:true|false), releaseApproved: (?:true|false)/, "mode: 'demo', enabled: false, releaseApproved: false")}); }
         if (u.origin !== origin || u.pathname.startsWith('/api/')) { blocked.push(u.href); return route.abort(); }
         return route.continue();
       });

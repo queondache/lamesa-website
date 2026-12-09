@@ -1,6 +1,6 @@
 // Independent gift release gate. Guest booking configuration cannot activate purchases.
 export const giftPurchaseConfig = Object.freeze({
-  mode: 'demo', enabled: false, releaseApproved: false,
+  mode: 'live', enabled: true, releaseApproved: true,
   apiBase: 'https://mesa-saas-backend.onrender.com/api', studioSlug: 'la-mesa',
 });
 export const GIFT_API_ORIGIN = 'https://mesa-saas-backend.onrender.com';
