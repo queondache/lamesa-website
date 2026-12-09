@@ -14,6 +14,14 @@
 
 All materials and firings included. High-temperature clay. Full machine-readable pricing: https://lamesabcn.com/pricing.md
 
+## Gift card for ceramics classes (Tarjeta regalo)
+- Page (Spanish): https://lamesabcn.com/tarjeta-regalo.html
+- 100% digital gift card: no postal shipping. It arrives by email (to the recipient on the chosen date, or to the buyer) with a printable PDF.
+- Choose 1, 2, 3, 6 or 12 months: €130, €240, €350, €650, €1,100. Each month includes 4 credits; each credit is one 2-hour class. One-off payment, no automatic renewal. Pay online (Stripe).
+- The buyer personalises names, a dedication and one of four card designs; the design does not change the gift.
+- The recipient uses the code to book online or via WhatsApp. The card activates with the first confirmed booking; there are 6 months from the send date to activate it. Several months run consecutively. Classes follow the studio's usual rules for monthly passes (expiry and make-up classes).
+- The hour pack (bono de horas, 8h €120, 16h €220, 24h €300) is a separate product, bought online via Mesana (https://app.mesana.studio/book/la-mesa).
+
 ## Booking
 - Weekly classes: choose a slot on the course page and request your first class online (Mesana, confirmed by email); pay the month or the single class online or at the studio on the first day. Account access: Mesana client area at https://app.mesana.studio/client/la-mesa.
 - Single classes: the public calendars show actual Mesana dates, prices and live available places. Choose a session and pay online (Stripe) to book; the price comes from Mesana. If the calendar cannot load, the page falls back to a WhatsApp request.

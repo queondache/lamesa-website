@@ -31,10 +31,12 @@ test('tarjeta regalo: no DEMO, mockup or Italian copy is visible', () => {
 });
 
 test('tarjeta regalo: only the lesson gift module, strict CSP and no referrer', () => {
+  // Unico script eseguibile: il modulo esterno. Il blocco JSON-LD è solo dati (non eseguito, CSP invariata).
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
-  assert.equal(scripts.length, 1);
-  assert.equal(scripts[0][1].trim(), 'type="module" src="js/gift-lesson-designs.mjs"');
-  assert.equal(scripts[0][2], '');
+  assert.equal(scripts.length, 2);
+  assert.equal(scripts[0][1].trim(), 'type="application/ld+json"');
+  assert.equal(scripts[1][1].trim(), 'type="module" src="js/gift-lesson-designs.mjs"');
+  assert.equal(scripts[1][2], '');
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
   assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob:; connect-src https://mesa-saas-backend.onrender.com; base-uri 'none'; object-src 'none'; form-action 'none';");
@@ -67,4 +69,21 @@ test('lezioni.html stays an internal draft and the sitemap lists the public page
   const sitemap = read('sitemap.xml');
   assert.match(sitemap, /<loc>https:\/\/lamesabcn\.com\/tarjeta-regalo\.html<\/loc>/);
   assert.doesNotMatch(sitemap, /lezioni\.html/);
+});
+
+test('tarjeta regalo: JSON-LD Product matches the Mesana month prices and the visible conditions', () => {
+  const block = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(block);
+  const data = JSON.parse(block);
+  assert.equal(data['@type'], 'Product');
+  assert.equal(data.brand.name, 'La Mesa');
+  assert.equal(data.url, 'https://lamesabcn.com/tarjeta-regalo.html');
+  // Stessi totali di monthlyTotals in Mesana (policy la-mesa-months-2026-11).
+  assert.deepEqual(data.offers.map(offer => [offer.price, offer.priceCurrency, offer.availability]), [['130.00', 'EUR', 'https://schema.org/InStock'], ['240.00', 'EUR', 'https://schema.org/InStock'],
+    ['350.00', 'EUR', 'https://schema.org/InStock'], ['650.00', 'EUR', 'https://schema.org/InStock'], ['1100.00', 'EUR', 'https://schema.org/InStock']]);
+  for (const phrase of ['100 % digital', 'no hay envío postal', 'PDF para imprimir', '6 meses desde la fecha de envío', 'primera reserva confirmada', '4 créditos', 'clase de 2 horas'])
+    assert.ok(data.description.includes(phrase), 'missing in JSON-LD: ' + phrase);
+  const llms = read('llms.txt');
+  assert.match(llms, /https:\/\/lamesabcn\.com\/tarjeta-regalo\.html/);
+  assert.match(llms, /€130, €240, €350, €650, €1,100/);
 });
