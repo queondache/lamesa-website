@@ -1,4 +1,4 @@
-import {resolveGiftPurchaseConfig} from './gift-purchase-config.mjs';
+import {resolvePageGiftPurchaseConfig} from './gift-purchase-config.mjs';
 import {lessonCopy} from './gift-lesson-copy.mjs';
 export const LESSON_GIFT_OFFERS = Object.freeze([[1,130],[2,240],[3,350],[6,650],[12,1100]].map(row=>Object.freeze(row)));
 const designs={yellow:'Giallo',postcard:'Cartolina',ticket:'Biglietto',letter:'Lettera'};
@@ -52,4 +52,4 @@ function init(){
  const tomorrow=new Date();tomorrow.setDate(tomorrow.getDate()+1);document.getElementById('delivery-date').min=tomorrow.getFullYear()+'-'+String(tomorrow.getMonth()+1).padStart(2,'0')+'-'+String(tomorrow.getDate()).padStart(2,'0');
  document.getElementById('gift-design-status').textContent=copy.designSelected(copy.designs.yellow);update();
 }
-if(typeof document!=='undefined'){const config=resolveGiftPurchaseConfig();if(config.mode==='demo')init();else void import('./gift-lesson-purchase.mjs').then(({mountLessonGiftPurchase})=>mountLessonGiftPurchase(config));}
+if(typeof document!=='undefined'){const config=resolvePageGiftPurchaseConfig(document);if(config.mode==='demo')init();else void import('./gift-lesson-purchase.mjs').then(({mountLessonGiftPurchase})=>mountLessonGiftPurchase(config));}

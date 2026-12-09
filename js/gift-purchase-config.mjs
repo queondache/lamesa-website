@@ -14,3 +14,10 @@ export function resolveGiftPurchaseConfig(input = giftPurchaseConfig) {
   return Object.freeze({mode: 'live', apiBase: input.apiBase, studioSlug: input.studioSlug,
     scope: input.apiBase + '|' + input.studioSlug, storageKey: 'mesa:gift-purchase:v1:la-mesa'});
 }
+/** Opt-in per pagina: solo una pagina con <html data-gift-sales="live"> può andare live.
+ * Tutte le altre restano in demo (mai live, mai chiamate all'API), qualunque sia la config. */
+export function resolvePageGiftPurchaseConfig(doc = globalThis.document, input = giftPurchaseConfig) {
+  let optIn = false;
+  try { optIn = doc?.documentElement?.getAttribute?.('data-gift-sales') === 'live'; } catch { optIn = false; }
+  return optIn ? resolveGiftPurchaseConfig(input) : Object.freeze({mode: 'demo'});
+}

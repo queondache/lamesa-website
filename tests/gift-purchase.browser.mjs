@@ -55,6 +55,11 @@ test('owned purchase: actual browser, actual renderer bytes, explicit payment an
           // Intercept only this module. No runtime flag/backdoor is added to production.
           await route.fulfill({contentType: 'text/javascript', body: source.replace(/mode: '(?:demo|live)', enabled: (?:true|false), releaseApproved: (?:true|false)/, "mode: 'live', enabled: true, releaseApproved: true")}); return;
         }
+        // Il flusso live richiede l'opt-in per pagina: solo in questo test la pagina d'anteprima lo riceve.
+        if (new URL(url).origin === origin && new URL(url).pathname === '/regalos-preview.html') {
+          const html = await readFile(resolve(root, 'regalos-preview.html'), 'utf8'); assert.ok(html.includes('<html lang="es">'));
+          await route.fulfill({contentType: 'text/html', body: html.replace('<html lang="es">', '<html lang="es" data-gift-sales="live">')}); return;
+        }
         if (url.startsWith(origin + '/')) { await route.continue(); return; }
         if (url.startsWith('https://checkout.stripe.com/')) {
           assert.equal(request.method(), 'GET'); assert.equal(request.headers().authorization, undefined);

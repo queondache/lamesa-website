@@ -29,7 +29,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
     const {chromium} = await import(pathToFileURL(resolve(module, 'index.mjs')).href);
     browser = await chromium.launch({headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || '/home/andrea/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell'});
 
-    async function scenario({width, mode = 'live', catalogStatus = 200}) {
+    async function scenario({width, mode = 'live', catalogStatus = 200, path: pagePath = '/tarjeta-regalo.html'}) {
       const context = await browser.newContext({viewport: {width, height: width === 390 ? 844 : 1100}, timezoneId: 'Europe/Madrid', reducedMotion: 'reduce'});
       const page = await context.newPage(); page.setDefaultTimeout(10000); await page.clock.install({time: new Date(clock)});
       const model = {calls: [], errors: [], remote: [], starts: 0, commands: new Map()};
@@ -70,7 +70,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         if (path === '/checkout/start') { model.starts++; await json({outcome: 'open', checkoutRevision: 1, checkoutUrl: 'https://checkout.stripe.com/c/pay/synthetic'}); return; }
         assert.fail('Unexpected synthetic endpoint ' + path);
       });
-      await page.goto(origin + '/tarjeta-regalo.html');
+      await page.goto(origin + pagePath);
       const overflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       const shot = async name => { if (process.env.TARJETA_ARTIFACT_DIR) { await mkdir(process.env.TARJETA_ARTIFACT_DIR, {recursive: true}); await page.screenshot({path: join(process.env.TARJETA_ARTIFACT_DIR, name + '-' + width + '.png'), fullPage: true}); } };
       const clean = async () => { assert.deepEqual(model.errors, []); assert.deepEqual(model.remote, []); await context.close(); };
@@ -123,6 +123,27 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         assert.equal(await page.locator('.offer:enabled').count(), 0);
         assert.equal(model.calls.some(call => call.path === '/prepare'), false);
         assert.equal(await f.overflow(), true); await f.shot('no-disponible');
+        await f.clean();
+      } finally { await f.context.close(); }
+    });
+
+    for (const pagePath of ['/lezioni.html', '/regalos-preview.html']) await t.test(pagePath + ' as published stays demo with live config and makes zero API requests', async () => {
+      const f = await scenario({width: 390, path: pagePath}); const {page, model} = f;
+      try {
+        const requests = []; page.on('request', request => { if (!request.url().startsWith(new URL(page.url()).origin + '/')) requests.push(request.url()); });
+        assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-gift-sales')), false);
+        if (pagePath === '/lezioni.html') {
+          await page.waitForFunction(() => document.querySelectorAll('.offer').length === 5);
+          assert.equal(await page.locator('.demo-stop').count(), 1);
+          await page.locator('.offer').nth(1).click(); await page.locator('[data-checkout]:visible').first().click();
+          assert.equal(await page.locator('.demo-stop').isVisible(), true); assert.equal(await page.locator('#lesson-live').isHidden(), true);
+        } else {
+          await page.waitForFunction(() => document.querySelector('#purchase') !== null);
+          assert.equal(await page.locator('#purchase').isDisabled(), true);
+        }
+        await page.waitForTimeout(500);
+        assert.equal(await page.evaluate(() => document.body.dataset.giftMode ?? 'demo'), 'demo');
+        assert.deepEqual(model.calls, []); assert.deepEqual(requests.filter(url => url.includes('mesa-saas-backend')), []);
         await f.clean();
       } finally { await f.context.close(); }
     });

@@ -36,6 +36,8 @@ test('lesson purchase: real browser, server-rendered fixture bytes and durable e
    await context.route('**/*',async route=>{
     const request=route.request(),url=request.url();
     if(url===origin+'/js/gift-purchase-config.mjs'){const source=await readFile(join(root,'js/gift-purchase-config.mjs'),'utf8'),pattern=/mode: '(?:demo|live)', enabled: (?:true|false), releaseApproved: (?:true|false)/;assert.match(source,pattern);await route.fulfill({contentType:'text/javascript',body:source.replace(pattern,live?"mode: 'live', enabled: true, releaseApproved: true":"mode: 'demo', enabled: false, releaseApproved: false")});return;}
+    // Il flusso live richiede l'opt-in per pagina: solo in questo test lezioni.html lo riceve.
+    if(live&&new URL(url).origin===origin&&new URL(url).pathname==='/lezioni.html'){const html=await readFile(join(root,'lezioni.html'),'utf8');assert.ok(html.includes('<html lang="it">'));await route.fulfill({contentType:'text/html',body:html.replace('<html lang="it">','<html lang="it" data-gift-sales="live">')});return;}
     if(url.startsWith(origin+'/')){await route.continue();return;}
     if(url.startsWith('https://checkout.stripe.com/')){assert.equal(request.headers().authorization,undefined);await route.fulfill({contentType:'text/html',body:'<!doctype html><title>Synthetic payment</title><p>No provider contacted.</p>'});return;}
     if(!url.startsWith(base)){model.remote.push(url);await route.abort('blockedbyclient');return;}

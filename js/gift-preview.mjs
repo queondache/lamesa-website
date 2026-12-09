@@ -1,9 +1,9 @@
 import {DEFAULT_GIFT, initialLanguage, priceGift, madridToday, deliveryDetails, validatePersonalization, formatMoney, formatDate} from './gift-preview-domain.mjs';
 import {translate} from './gift-preview-i18n.mjs';
-import {resolveGiftPurchaseConfig} from './gift-purchase-config.mjs';
+import {resolvePageGiftPurchaseConfig} from './gift-purchase-config.mjs';
 import {mountGiftPurchase} from './gift-purchase.mjs';
 
-const mode = resolveGiftPurchaseConfig();
+const mode = resolvePageGiftPurchaseConfig(document);
 if (mode.mode === 'demo') initializeDemonstration();
 else mountGiftPurchase(mode);
 
