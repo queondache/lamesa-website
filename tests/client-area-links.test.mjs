@@ -14,14 +14,14 @@ const bookingSource = read('js/booking-v2.js');
 const url = 'https://app.mesana.studio/client/la-mesa';
 const homes = ['index.html', 'en/index.html', 'ca/index.html', 'pt/index.html'];
 const courses = ['clases/semanal-modelado.html', 'clases/semanal-torno.html', 'en/clases/semanal-modelado.html', 'en/clases/semanal-torno.html', 'ca/clases/semanal-modelado.html', 'ca/clases/semanal-torno.html'];
-// Baseline fingerprints of the weekly course pages, excluding only class reservation CTA blocks (homes redesigned 19/10: D3; payment copy «online or at the studio» 28/10).
+// Baseline fingerprints of the weekly course pages, excluding only class reservation CTA blocks (homes redesigned 19/10: D3; payment copy «online or at the studio» 28/10; nav Tienda direct to the Shopify store 9/12).
 const preserved = {
-  "clases/semanal-modelado.html": "6ec90f4a082016bf30c3f32cd18eebf17d6fda69d3228958b87510dde57152db",
-  "clases/semanal-torno.html": "d10129e242c3020b84530298e71bc38d3b391c4c45bd6be26f85b6ab7fa72386",
-  "en/clases/semanal-modelado.html": "65136c2ac1b0e609dc05355b78eeefcb62f22cd2261c840d44c57f4384cb4c40",
-  "en/clases/semanal-torno.html": "e05441d067610bc75f4fd757f46595b04faa589ad09fb2b123afa4f807349970",
-  "ca/clases/semanal-modelado.html": "691610c7a0304af505aa4f85e93f3e35d4840cc121a5a9676533025ab92e3883",
-  "ca/clases/semanal-torno.html": "6d0b7c3383ad029df190bb351283ec5ee98b7a13a7d57282239a4ad956958bfc"
+  "clases/semanal-modelado.html": "47c593b6207a128be29f4dd99d4e46b089880afd171961a0f039274c9e452c54",
+  "clases/semanal-torno.html": "2514fc7fe0804bb3fffcb7e49929ede24db8ccf549dffb198954867a239072ca",
+  "en/clases/semanal-modelado.html": "17240775774d1efb9b4d753defdf71fc14b371e73dbae567fbb9de94d697ad8f",
+  "en/clases/semanal-torno.html": "9715d999c764d14b9aa1d625d01878fc25598e355ad3436320815400173c751e",
+  "ca/clases/semanal-modelado.html": "895bcfca9ce74edabd2ffdc9cb20095dc7fce70283ad89a9a0dda64ea02a2181",
+  "ca/clases/semanal-torno.html": "4430a6d9d1a3de8c5e9708f8b7612a76611e4aea15cb783001bae7cfdd568cca"
 };
 
 function page(config, lang = 'es') {

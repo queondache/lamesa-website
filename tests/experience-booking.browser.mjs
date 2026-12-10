@@ -65,7 +65,7 @@ test('Guest widget synthetic browser scenarios (not real DB or Stripe proof)',{s
    await x.context.close();
   }
   {
-   const x=await setup({scenario:'mismatch'});await fill(x.page);await x.page.locator('.guest-dialog button[type=submit]').click();await x.page.locator('.guest-dialog .guest-error:not([hidden])').waitFor();assert.ok(x.page.url().includes('modelado'));assert.match(await x.page.locator('.guest-dialog .guest-error').innerText(),/46/);await x.page.locator('.guest-dialog .button').click();await x.page.waitForURL('http://127.0.0.1:8800/**');await x.context.close();
+   const x=await setup({scenario:'mismatch'});await fill(x.page);await x.page.locator('.guest-dialog button[type=submit]').click();await x.page.locator('.guest-dialog .guest-error:not([hidden])').waitFor();assert.ok(x.page.url().includes('modelado'));assert.match(await x.page.locator('.guest-dialog .guest-error:not([hidden])').innerText(),/Vuelve a intentar/);await x.page.waitForTimeout(500);assert.ok(x.page.url().includes('modelado'),'a changed total never reaches payment (verifiedAttempt, since d1042d8)');await x.context.close();
   }
   {
    const x=await setup({scenario:'pending-confirmed'});await pay(x.page);await returned(x,'pending');await x.page.locator('[data-action=status]').waitFor();assert.equal(await x.page.locator('[data-calendar]').count(),0);await x.page.locator('[data-action=status]').click();await x.page.locator('[data-calendar]').waitFor();await x.context.close();
@@ -74,12 +74,12 @@ test('Guest widget synthetic browser scenarios (not real DB or Stripe proof)',{s
    const x=await setup();await pay(x.page);await returned(x,status);await x.page.locator('.guest-order').waitFor();assert.equal(await x.page.locator('[data-calendar]').count(),0);if(status==='paid_needs_staff')assert.match(await x.page.locator('.guest-widget').innerText(),/revisión/);else{await x.page.locator('[data-action=reset]').click();await x.page.locator('.guest-day:not(:disabled)').first().waitFor();}await x.context.close();
   }
   {
-   const x=await setup();await x.page.locator('[data-qty="1"]').click();await pay(x.page);await x.page.waitForURL('http://127.0.0.1:8800/**');await x.page.locator('#synthetic-cancel').click();await x.page.locator('.guest-day:not(:disabled)').first().waitFor();assert.equal(await x.page.locator('.guest-participants output').innerText(),'2');assert.equal(await x.page.locator('[data-calendar]').count(),0);const state=await x.page.evaluate(()=>JSON.parse(sessionStorage.getItem('lamesa.guest.booking.v1')));assert.equal(state.attempt,undefined);await x.context.close();
+   const x=await setup();await x.page.locator('[data-qty="1"]').click();await pay(x.page);await x.page.waitForURL('http://127.0.0.1:8800/**');await x.page.locator('#synthetic-cancel').click();await x.page.locator('.guest-order').waitFor();assert.equal(await x.page.locator('[data-calendar]').count(),0);const state=await x.page.evaluate(()=>JSON.parse(sessionStorage.getItem('lamesa.guest.booking.v1')));assert.equal(state.attempt?.status,'pending','cancel alone never erases a pending payment (72aef9e)');assert.equal(state.attempt?.quantity,2);await x.context.close();
   }
   {
    const context=await browser.newContext({viewport:{width:375,height:900}});const page=await context.newPage();let apiCalls=0;
    await context.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();if(u.pathname.startsWith('/api/')){apiCalls++;return route.fulfill({contentType:'application/json',body:JSON.stringify({data:{sessions:[]},error:null})});}if(u.pathname.endsWith('modelado.html')){const response=await route.fetch();const body=(await response.text()).replace(/<script>window\.LA_MESA_GUEST_BOOKING=.*?<\/script>/,'');return route.fulfill({response,body});}return route.continue();});
-   await page.goto(origin+'/experiencias/modelado.html');await page.waitForTimeout(100);assert.equal(apiCalls,0);assert.match(await page.locator('#reserva').innerText(),/La reserva online directa está en preparación/);assert.equal(await page.locator('.guest-calendar').count(),0);await context.close();
+   await page.goto(origin+'/experiencias/modelado.html');await page.waitForTimeout(100);assert.equal(apiCalls,0);assert.match(await page.locator('#reserva').innerText(),/WhatsApp/,'without the local config the page keeps the WhatsApp path');assert.equal(await page.locator('.guest-calendar').count(),0);await context.close();
   }
   {
    const context=await browser.newContext({viewport:{width:375,height:900}});const page=await context.newPage();const fixture=createFixture();fixture.scenario='empty';
@@ -104,7 +104,7 @@ test('Guest widget synthetic browser scenarios (not real DB or Stripe proof)',{s
    const x=await setup();await pay(x.page);await returned(x,'pending');await x.page.locator('[data-action=status]').waitFor();await x.page.locator('[data-action=status]').focus();await x.page.keyboard.press('Enter');await x.page.waitForTimeout(100);assert.equal(await x.page.evaluate(()=>document.activeElement.getAttribute('data-action')),'status');
    x.fixture.payment(new URL([...x.fixture.attempts.values()][0].checkoutUrl).pathname.split('/').at(-1),'confirmed');await x.page.keyboard.press('Enter');await x.page.locator('[data-calendar]').waitFor();assert.equal(await x.page.evaluate(()=>document.activeElement.tagName),'H2','Terminal status announces heading, does not drop focus on body');await x.page.keyboard.press('Tab');assert.equal(await x.page.evaluate(()=>document.activeElement.hasAttribute('data-calendar')),true);await x.context.close();
   }
-  console.log('Synthetic frontend scenarios PASS: two-person90/130€,375/390/1440,locale resume,capacity conflict,provider failure,POST lost+same-key replay,mismatch acknowledgment,pending-confirmed,failed/expired/staff,cancel-preserve,no PII/token URL or terminal storage,keyboard focus+Tab375/390/768/1440');
+  console.log('Synthetic frontend scenarios PASS: two-person90/130€,375/390/1440,locale resume,capacity conflict,provider failure,POST lost+same-key replay,mismatch refused before payment,pending-confirmed,failed/expired/staff,cancel-preserve,no PII/token URL or terminal storage,keyboard focus+Tab375/390/768/1440');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
 
