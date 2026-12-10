@@ -42,6 +42,6 @@ test('All four languages connect to real local assets, are indexable and have na
    let path=match[1].slice(1);if(!path||path.endsWith('/'))path+='index.html';
    assert.ok(existsSync(resolve(root,path)),`${lang}: ${path}`);
   }
-  const home=read(prefix+'index.html');assert.ok(home.includes(`href="/${prefix}tienda/" id="shop-link"`));
+  const home=read(prefix+'index.html');assert.ok(home.includes(`href="https://tienda.lamesabcn.com/" id="shop-link"`),`${lang}: la home porta direttamente al negozio`);
  }
 });
