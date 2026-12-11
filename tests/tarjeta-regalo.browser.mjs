@@ -91,6 +91,8 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         const preview = await page.locator('#gift-design-preview').innerText();
         assert.match(preview, /Lucía/); assert.match(preview, /Para ti, con cariño/); assert.match(preview, /3 meses/); assert.match(preview, /CÓDIGO-DE-EJEMPLO/);
         assert.doesNotMatch(preview, /ESEMPIO|esempio/);
+        assert.equal(await page.locator('#gift-design-preview article').getAttribute('lang'), 'es');
+        assert.equal(await page.locator('.lang-mini a[aria-current="page"]').getAttribute('hreflang'), 'es');
         assert.equal(await f.overflow(), true);
         await page.locator('[data-checkout]:visible').first().click();
         assert.equal(await page.locator('#checkout-title').textContent(), '¿A quién se la enviamos?');
@@ -108,6 +110,50 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         assert.equal(await f.overflow(), true); await f.shot('revision');
         assert.equal(model.starts, 0);
         await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**'); assert.equal(model.starts, 1);
+        await f.clean();
+      } finally { await f.context.close(); }
+    });
+
+    for (const width of [390, 1440]) await t.test('English page /en/gift-card.html at ' + width + 'px sends locale en', async () => {
+      const f = await scenario({width, path: '/en/gift-card.html'}); const {page, model} = f;
+      try {
+        await page.waitForFunction(() => document.body.dataset.giftMode === 'live' && document.querySelectorAll('.offer:enabled').length === 5);
+        assert.equal((await page.locator('.offer').first().textContent()).replace(/\s/g, ' '), '1 month€130.00');
+        assert.equal(await page.locator('.lang-mini a[aria-current="page"]').getAttribute('hreflang'), 'en');
+        assert.equal(await f.overflow(), true); await f.shot('en-product');
+        await page.locator('.offer[data-months="3"]').click();
+        assert.equal(await page.locator('#included').textContent(), '12 two-hour lessons');
+        await page.locator('input[name=gift-design][value="ticket"]').check();
+        assert.equal(await page.locator('#gift-design-preview article').getAttribute('lang'), 'en');
+        await page.locator('#recipient').fill('Anna'); await page.locator('#sender').fill('Mark'); await page.locator('#dedication').fill('Enjoy every minute');
+        const preview = await page.locator('#gift-design-preview').innerText();
+        assert.match(preview, /Anna/); assert.match(preview, /Enjoy every minute/); assert.match(preview, /SAMPLE-CODE/); assert.match(preview, /CERAMICS LESSONS/);
+        assert.doesNotMatch(preview, /CÓDIGO|clases|regalo|ESEMPIO/i);
+        assert.equal(await page.locator('#gift-design-preview img').evaluate(image => image.complete && image.naturalWidth > 0), true);
+        await page.locator('[data-checkout]:visible').first().click();
+        assert.equal(await page.locator('#checkout-title').textContent(), 'Who should we send it to?');
+        assert.match(await page.locator('.checkout-summary').innerText(), /3 months[\s\S]*12 lessons, 2 hours each[\s\S]*€350\.00/);
+        await page.locator('#buyer-email').fill('mark@example.invalid'); await page.locator('#recipient-email').fill('anna@example.invalid');
+        assert.equal(await page.locator('#lesson-status').textContent(), 'Fill in your details and check the gift before you pay.');
+        await page.locator('#lesson-review').click();
+        await page.waitForFunction(() => !document.querySelector('#lesson-pay').disabled);
+        assert.equal(await page.locator('#lesson-pay').textContent(), 'Confirm and go to payment');
+        const prepared = model.calls.find(call => call.path === '/prepare').body;
+        assert.equal(prepared.personalization.locale, 'en', 'the English page must send locale en');
+        assert.equal(prepared.personalization.design, 'ticket');
+        assert.doesNotMatch(await page.locator('body').innerText(), /clases|regalo|Comprobar|Revisa/);
+        assert.equal(await f.overflow(), true); await f.shot('en-review');
+        await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**'); assert.equal(model.starts, 1);
+        await f.clean();
+      } finally { await f.context.close(); }
+    });
+
+    await t.test('server unavailable (503) on the English page: gentle English notice', async () => {
+      const f = await scenario({width: 390, catalogStatus: 503, path: '/en/gift-card.html'}); const {page} = f;
+      try {
+        await page.waitForFunction(() => !document.querySelector('#gift-availability').hidden);
+        assert.match(await page.locator('#gift-availability').textContent(), /^The gift card will be available very soon\./);
+        assert.doesNotMatch(await page.locator('body').innerText(), /503|error|server|unavailable/i);
         await f.clean();
       } finally { await f.context.close(); }
     });

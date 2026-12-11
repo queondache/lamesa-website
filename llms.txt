@@ -15,7 +15,7 @@
 All materials and firings included. High-temperature clay. Full machine-readable pricing: https://lamesabcn.com/pricing.md
 
 ## Gift card for ceramics classes (Tarjeta regalo)
-- Page (Spanish): https://lamesabcn.com/tarjeta-regalo.html
+- Pages: ES https://lamesabcn.com/tarjeta-regalo.html · EN https://lamesabcn.com/en/gift-card.html (the email and PDF follow the page language)
 - 100% digital gift card: no postal shipping. It arrives by email (to the recipient on the chosen date, or to the buyer) with a printable PDF.
 - Choose 1, 2, 3, 6 or 12 months: €130, €240, €350, €650, €1,100. Each month includes 4 credits; each credit is one 2-hour class. One-off payment, no automatic renewal. Pay online (Stripe).
 - The buyer personalises names, a dedication and one of four card designs; the design does not change the gift.

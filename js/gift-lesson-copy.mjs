@@ -1,7 +1,39 @@
 // Testi visibili del flusso «regala lezioni» per lingua della pagina.
-// lezioni.html (bozza interna) resta in italiano; tarjeta-regalo.html è la pagina pubblica in spagnolo.
+// lezioni.html (bozza interna) resta in italiano; tarjeta-regalo.html è la pagina pubblica in spagnolo,
+// en/gift-card.html quella in inglese. serverLocale è la lingua di email e PDF chiesta al server.
+// Testi della cartolina d'anteprima locale (prima del pagamento): la bozza italiana usa quelli spagnoli.
+const cardEs = Object.freeze({
+  lang: 'es', months: n => n === 1 ? '1 mes' : n + ' meses', monthsLabel: n => n === 1 ? 'MES' : 'MESES',
+  qrLabel: 'QR de ejemplo, no funcional', qrText: 'QR\nDE EJEMPLO', howTitle: 'CÓMO USAR TU REGALO',
+  howSteps: Object.freeze(['Escanea el QR o abre el enlace.', 'Reserva tu primera clase: así se activa la tarjeta.']), codeLabel: 'CÓDIGO', linkLabel: 'ENLACE',
+  conditionsShort: Object.freeze(['Se activa con la primera reserva confirmada, online o con el equipo. Un mensaje de WhatsApp no la activa.',
+    'Los meses cuentan desde la primera clase y son seguidos. Caducidad y recuperaciones: normas habituales de los abonos.', 'Pago único, sin renovación automática.']),
+  conditions: Object.freeze(['La tarjeta se activa con la primera reserva confirmada online o registrada por el equipo.', 'Escribirnos solo por WhatsApp no activa la tarjeta.',
+    'Regalo con pago único: sin renovación automática.', 'Los meses cuentan desde la primera clase y son consecutivos.', 'Caducidad y recuperaciones siguen las normas habituales de los abonos.']),
+  amountTitle: 'CLASES DE CERÁMICA', donor: 'de parte de ', defaultGiver: 'Marta', defaultNote: 'Te esperamos alrededor de la mesa',
+  yellowFor: 'UN REGALO PARA', yellowDetail: ' · 2 h por clase', yellowInstruction: 'Escanea el QR o abre el enlace y reserva tu primera clase.',
+  postcardTitle: 'TARJETA REGALO · LA MESA', postcardCeramics: ' de cerámica', postcardDetail: ' clases · cada clase dura 2 horas', postcardMessage: 'UN MENSAJE PARA TI',
+  to: 'PARA', from: 'DE', fold: 'DOBLA AQUÍ', summaryLabel: 'TU REGALO ', summaryDetail: ' clases de cerámica de 2 horas',
+  ticketFor: 'UNA INVITACIÓN A LA MESA PARA', ticketLessons: 'CLASES DE CERÁMICA', ticketEach: 'CADA CLASE', ticketMessage: 'UN MENSAJE DE ', ticketStub: 'TALÓN DE RESERVA',
+  letterTitle: 'TARJETA REGALO\nCLASES DE CERÁMICA', letterFrom: 'DE ', letterDetail: ' · cada clase dura 2 horas',
+});
+const cardEn = Object.freeze({
+  lang: 'en', months: n => n === 1 ? '1 month' : n + ' months', monthsLabel: n => n === 1 ? 'MONTH' : 'MONTHS',
+  qrLabel: 'Sample QR code, not functional', qrText: 'SAMPLE\nQR CODE', howTitle: 'HOW TO USE YOUR GIFT',
+  howSteps: Object.freeze(['Scan the QR code or open the link.', 'Book your first lesson: that activates the card.']), codeLabel: 'CODE', linkLabel: 'LINK',
+  conditionsShort: Object.freeze(['Activates with the first confirmed booking, online or through the team. A WhatsApp message alone does not activate it.',
+    'Months count from the first lesson and run back to back. Expiry and make-up lessons: our usual monthly pass rules.', 'One-off payment, no automatic renewal.']),
+  conditions: Object.freeze(['The card activates with the first booking confirmed online or registered by the team.', 'Just messaging us on WhatsApp does not activate the card.',
+    'One-off payment gift: no automatic renewal.', 'Months count from the first lesson and run back to back.', 'Expiry and make-up lessons follow our usual monthly pass rules.']),
+  amountTitle: 'CERAMICS LESSONS', donor: 'from ', defaultGiver: 'Marta', defaultNote: 'See you around the table',
+  yellowFor: 'A GIFT FOR', yellowDetail: ' · 2 h per lesson', yellowInstruction: 'Scan the QR code or open the link and book your first lesson.',
+  postcardTitle: 'GIFT CARD · LA MESA', postcardCeramics: ' of ceramics', postcardDetail: ' lessons · each lesson lasts 2 hours', postcardMessage: 'A MESSAGE FOR YOU',
+  to: 'TO', from: 'FROM', fold: 'FOLD HERE', summaryLabel: 'YOUR GIFT ', summaryDetail: ' two-hour ceramics lessons',
+  ticketFor: 'AN INVITATION TO LA MESA FOR', ticketLessons: 'CERAMICS LESSONS', ticketEach: 'PER LESSON', ticketMessage: 'A MESSAGE FROM ', ticketStub: 'BOOKING STUB',
+  letterTitle: 'GIFT CARD\nCERAMICS LESSONS', letterFrom: 'FROM ', letterDetail: ' · each lesson lasts 2 hours',
+});
 const it = Object.freeze({
-  numberLocale: 'it-IT', pageLanguage: 'it',
+  numberLocale: 'it-IT', pageLanguage: 'it', serverLocale: 'es', card: cardEs,
   duration: n => n === 1 ? '1 mese' : n + ' mesi',
   lessons: n => n * 4 + ' lezioni',
   included: n => n * 4 + ' lezioni da 2 ore',
@@ -46,7 +78,7 @@ const it = Object.freeze({
   }),
 });
 const es = Object.freeze({
-  numberLocale: 'es-ES', pageLanguage: 'es',
+  numberLocale: 'es-ES', pageLanguage: 'es', serverLocale: 'es', card: cardEs,
   duration: n => n === 1 ? '1 mes' : n + ' meses',
   lessons: n => n * 4 + ' clases',
   included: n => n * 4 + ' clases de 2 horas',
@@ -90,9 +122,55 @@ const es = Object.freeze({
     pending_candidate: 'Hay una solicitud anterior pendiente. Pulsa «Comprobar el estado».',
   }),
 });
-export const LESSON_COPY = Object.freeze({it, es});
-/** Lingua dal tag <html lang>; qualsiasi valore diverso da «es» resta sul testo italiano della bozza. */
+const en = Object.freeze({
+  numberLocale: 'en-GB', pageLanguage: 'en', serverLocale: 'en', card: cardEn,
+  duration: n => n === 1 ? '1 month' : n + ' months',
+  lessons: n => n * 4 + ' lessons',
+  included: n => n * 4 + ' two-hour lessons',
+  designs: Object.freeze({yellow: 'Yellow', postcard: 'Postcard', ticket: 'Ticket', letter: 'Letter'}),
+  designSelected: name => name + ' design selected.',
+  offerLabel: (duration, euros) => duration + ', ' + euros + ' euros',
+  sample: Object.freeze({code: 'SAMPLE-CODE', link: 'Your link arrives by email', label: 'Gift card preview', recipient: 'Lucy'}),
+  purchaseOff: 'The gift card will be available very soon. If you’d like to give it now, message us on WhatsApp and we’ll help you.',
+  payOpen: 'Continue to payment', payRetry: 'Retry the same payment', pay: 'Confirm and go to payment',
+  recoverCancel: 'Retry the change', recover: 'Check the status',
+  previewMatched: 'This is how your gift card will look. Check it before you confirm.',
+  previewPending: 'Before you pay, we’ll show you a preview of your card.',
+  previewFile: 'gift-card-preview.pdf', documentFile: 'la-mesa-gift-card.pdf',
+  testBanner: null,
+  messages: Object.freeze({
+    loading: 'Loading the gift options…', ready: 'Fill in your details and check the gift before you pay.',
+    unavailable: 'We couldn’t check the gift. Please try again with “Check the status”.',
+    catalog: 'This option isn’t available right now. No payment has been started.',
+    catalog_unavailable: 'The gift card will be available very soon. If you’d like to give it now, message us on WhatsApp and we’ll help you.',
+    invalid_body: 'Please check the recipient’s name, your name, your email and the send date.',
+    storage: 'Your browser won’t let us save the request. Allow site storage to continue.',
+    stored_unavailable: 'We can’t read the saved request. We won’t replace it with a new purchase.',
+    busy: 'Checking…', matched: 'Check the preview and the summary. Payment only starts when you confirm.',
+    preview_unavailable: 'We couldn’t show the preview. Check the status before you confirm.',
+    expired: 'The purchase request has expired (the gift card hasn’t). Check the gift again to continue.',
+    revision_required: 'The summary has changed. Check the status and look at the new preview before you confirm.',
+    registered: 'Payment received! You can now download the gift card as a PDF.',
+    registration_pending: 'We’re recording your payment. Check the status and don’t start another purchase.',
+    unknown: 'We don’t know yet whether the payment went through. Check the status before starting a new purchase.',
+    prepared: 'We don’t know yet whether the payment went through. Check the status.',
+    open: 'You have a payment in progress. We’ll check the status again before opening it.',
+    closed_unpaid: 'The previous payment was closed without being completed. You can try again with the same request.',
+    not_created: 'The payment was never created. You can try again with the same request.',
+    attention: 'We need to look at this payment. Please don’t start another purchase: message us and we’ll sort it out with you.',
+    document_updating: 'We’re preparing the document. Check the status and download it again.',
+    document_unavailable: 'The document isn’t available right now. Check the status and try again.',
+    checkout_unavailable: 'Payment isn’t available at the moment. Check the status before trying again.',
+    purchase_conflict: 'We’re already processing this request. Check the status to continue.',
+    needs_cancel: 'To change a gift you’ve already checked, press “Edit the gift” and wait for confirmation.',
+    needs_recovery: 'Check the status of the request before continuing.',
+    pending_candidate: 'There’s an earlier request still pending. Press “Check the status”.',
+  }),
+});
+export const LESSON_COPY = Object.freeze({it, es, en});
+/** Lingua dal tag <html lang>: «es» e «en» hanno il loro testo; ogni altro valore resta sul testo italiano della bozza. */
 export function lessonCopy(doc = globalThis.document) {
   const lang = String(doc?.documentElement?.lang ?? '').toLowerCase();
+  if (lang === 'en' || lang.startsWith('en-')) return en;
   return lang === 'es' || lang.startsWith('es-') ? es : it;
 }

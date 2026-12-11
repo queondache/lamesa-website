@@ -16,14 +16,16 @@ export function lessonCatalogOffer(catalog, months) {
     offer.rights.disciplineChoice === 'recipient') ?? [];
   return matches.length === 1 ? matches[0] : null;
 }
+// Lingua di email e PDF: viene dalla pagina (copy.serverLocale), mai fissata nel codice.
+const LESSON_LOCALES = Object.freeze(['es', 'en']);
 /** This mapping alone creates transport DTOs; no DOM amount, customer or code is read. */
 export function lessonPreparation(input, offer, today = madridToday()) {
   const months = Number(input.months);
   if (!LESSON_MONTHS.includes(months) || !offer || offer.kind !== 'months' || offer.selection.months !== months ||
       offer.pricing.status !== 'quoted' || !offer.pricing.checkoutAmountSupported ||
       !input.giver.trim() || !input.recipient.trim() || !parseDate(input.date) || input.date < today ||
-      !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(input.buyerEmail ?? '')) throw new PurchaseApiError('invalid_body');
-  return {selection: {...offer.selection}, personalization: {design: input.design, locale: 'es', giver: input.giver,
+      !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(input.buyerEmail ?? '') || !LESSON_LOCALES.includes(input.locale)) throw new PurchaseApiError('invalid_body');
+  return {selection: {...offer.selection}, personalization: {design: input.design, locale: input.locale, giver: input.giver,
     recipient: input.recipient, dedication: input.dedication, delivery: {to: input.to, email: input.email}}, chosenSendDate: input.date};
 }
 // Testi italiani conservati per compatibilità; la pagina usa lessonCopy(document).messages.
@@ -54,7 +56,7 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
   function capture() {
     const recipientEmail = $('recipient-email').value;
     return {kind: 'months', months: String(selectedMonth), offerId: offer()?.offerId ?? '',
-      design: root.querySelector('input[name="gift-design"]:checked')?.value ?? 'yellow', locale: 'es',
+      design: root.querySelector('input[name="gift-design"]:checked')?.value ?? 'yellow', locale: copy.serverLocale,
       giver: $('sender').value, recipient: $('recipient').value, dedication: $('dedication').value,
       to: recipientEmail ? 'recipient' : 'buyer', email: recipientEmail || $('buyer-email').value,
       buyerEmail: $('buyer-email').value, date: $('delivery').value === 'future' ? $('delivery-date').value : madridToday(), pageLanguage: copy.pageLanguage};
