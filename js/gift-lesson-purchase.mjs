@@ -1,7 +1,7 @@
 import {createGiftPurchaseApi, formatCents, PurchaseApiError} from './gift-purchase-api.mjs';
 import {createPurchaseSession} from './gift-purchase-state.mjs';
 import {madridToday, parseDate} from './gift-preview-domain.mjs';
-import {renderGiftDesign} from './gift-lesson-designs.mjs';
+import {renderGiftDesign, fillOfferDetail} from './gift-lesson-designs.mjs';
 import {LESSON_COPY, lessonCopy} from './gift-lesson-copy.mjs';
 
 export const LESSON_MONTHS = Object.freeze([1, 2, 3, 6, 12]);
@@ -94,8 +94,11 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     if (view.hasCommand) applyInput(view.input, view.boundRequest);
     const locked = Boolean(view.boundRequest || view.startDispatched || view.cancelPending || view.storageBlocked || view.hasUnresolvedCandidate || view.busy);
     for (const control of controls()) control.disabled = locked;
+    // Prezzo base per lo sconto visibile: quello quotato dal server per 1 mese, mai una cifra del client.
+    const monthItem = lessonCatalogOffer(catalog.get(1), 1), monthCents = monthItem?.pricing.status === 'quoted' ? Number(monthItem.pricing.payableCents) : null;
     for (const months of LESSON_MONTHS) {
       const button = buttonFor(months), item = lessonCatalogOffer(catalog.get(months), months), quoted = item?.pricing.status === 'quoted' ? item.pricing : null;
+      fillOfferDetail(button, copy, months, quoted ? Number(quoted.payableCents) : null, monthCents);
       button.setAttribute('aria-pressed', String(selectedMonth === months)); button.disabled = locked || !item || !quoted?.checkoutAmountSupported;
       button.querySelector('.offerprice').textContent = quoted ? formatCents(quoted.payableCents, copy.numberLocale) : '—';
     }

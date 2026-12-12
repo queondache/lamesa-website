@@ -79,11 +79,41 @@ test('tarjeta regalo: JSON-LD Product matches the Mesana month prices and the vi
   assert.equal(data.brand.name, 'La Mesa');
   assert.equal(data.url, 'https://lamesabcn.com/tarjeta-regalo.html');
   // Stessi totali di monthlyTotals in Mesana (policy la-mesa-months-2026-11).
-  assert.deepEqual(data.offers.map(offer => [offer.price, offer.priceCurrency, offer.availability]), [['130.00', 'EUR', 'https://schema.org/InStock'], ['240.00', 'EUR', 'https://schema.org/InStock'],
-    ['350.00', 'EUR', 'https://schema.org/InStock'], ['650.00', 'EUR', 'https://schema.org/InStock'], ['1100.00', 'EUR', 'https://schema.org/InStock']]);
+  assert.deepEqual(data.offers.map(offer => [offer.price, offer.priceCurrency, offer.availability]), [['120.00', 'EUR', 'https://schema.org/InStock'], ['220.00', 'EUR', 'https://schema.org/InStock'],
+    ['315.00', 'EUR', 'https://schema.org/InStock'], ['600.00', 'EUR', 'https://schema.org/InStock'], ['1000.00', 'EUR', 'https://schema.org/InStock']]);
   for (const phrase of ['100 % digital', 'no hay envío postal', 'PDF para imprimir', '6 meses desde la fecha de envío', 'primera reserva confirmada', '4 créditos', 'clase de 2 horas'])
     assert.ok(data.description.includes(phrase), 'missing in JSON-LD: ' + phrase);
   const llms = read('llms.txt');
   assert.match(llms, /https:\/\/lamesabcn\.com\/tarjeta-regalo\.html/);
-  assert.match(llms, /€130, €240, €350, €650, €1,100/);
+  assert.match(llms, /€120, €220, €315, €600, €1,000/);
+  assert.doesNotMatch(llms, /€130|€240|€350|€650|€1,100/);
+});
+
+test('tarjeta regalo: prezzi 2026-12 e sconto progressivo rispetto a 1 mese', async () => {
+  const {LESSON_GIFT_OFFERS, lessonOfferSavings, formatEuros} = await import('../js/gift-lesson-designs.mjs');
+  assert.deepEqual(LESSON_GIFT_OFFERS.map(row => [...row]), [[1, 120], [2, 220], [3, 315], [6, 600], [12, 1000]]);
+  const rows = LESSON_GIFT_OFFERS.map(([months, euros]) => lessonOfferSavings(months, euros * 100, 12000));
+  assert.deepEqual(rows.map(row => row.saveCents), [0, 2000, 4500, 12000, 44000]);
+  assert.deepEqual(rows.map(row => formatEuros(row.perMonthCents, 'es-ES').replace(/\s/g, ' ')), ['120 €', '110 €', '105 €', '100 €', '83,33 €']);
+  assert.deepEqual(rows.map(row => formatEuros(row.perMonthCents, 'en-GB')), ['€120', '€110', '€105', '€100', '€83.33']);
+  // Senza prezzo base o con un prezzo non scontato non si inventa nessun risparmio.
+  assert.equal(lessonOfferSavings(3, 31500, null).saveCents, 0);
+  assert.equal(lessonOfferSavings(2, 26000, 12000).saveCents, 0);
+  for (const lang of ['es', 'en']) for (const key of ['perMonth', 'save']) assert.equal(typeof LESSON_COPY[lang][key], 'function');
+  assert.equal(LESSON_COPY.en.save('€20'), 'save €20'); assert.equal(LESSON_COPY.es.save('20 €'), 'ahorras 20 €');
+});
+
+test('tarjeta regalo: raggiungibile da home (4 lingue), Tienda (4 lingue) e sitemap', () => {
+  const target = {es: '/tarjeta-regalo.html', en: '/en/gift-card.html', ca: '/tarjeta-regalo.html', pt: '/tarjeta-regalo.html'};
+  for (const [lang, url] of Object.entries(target)) {
+    const prefix = lang === 'es' ? '' : lang + '/';
+    const home = read(prefix + 'index.html'), shop = read(prefix + 'tienda/index.html');
+    const href = 'href="' + url + '"';
+    assert.match(home, /<section class="gift-card-strip"/, lang + ': blocco visibile in home');
+    assert.ok(home.split(href).length - 1 >= 4, lang + ': home → blocco, menu, pannello regalo, footer');
+    assert.ok(shop.split(href).length - 1 >= 2, lang + ': Tienda → menu e blocco');
+    if (lang === 'ca' || lang === 'pt') assert.ok(home.includes(href + ' hreflang="es"'), lang + ': link dichiarato verso la pagina in castigliano');
+  }
+  const sitemap = read('sitemap.xml');
+  for (const url of ['https://lamesabcn.com/tarjeta-regalo.html', 'https://lamesabcn.com/en/gift-card.html']) assert.ok(sitemap.includes('<loc>' + url + '</loc>'), url);
 });

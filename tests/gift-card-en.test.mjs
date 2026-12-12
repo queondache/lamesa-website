@@ -89,7 +89,7 @@ test('C2: /en/gift-card.html is a live English page with the same purchase contr
     assert.ok(visible(en).includes(phrase), 'missing: ' + phrase);
   const data = JSON.parse(en.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(data.inLanguage, 'en'); assert.equal(data.url, EN); assert.equal(data['@id'], EN + '#gift-card'); assert.equal(data.brand.name, 'La Mesa');
-  assert.deepEqual(data.offers.map(item => [item.price, item.url]), [['130.00', EN], ['240.00', EN], ['350.00', EN], ['650.00', EN], ['1100.00', EN]]);
+  assert.deepEqual(data.offers.map(item => [item.price, item.url]), [['120.00', EN], ['220.00', EN], ['315.00', EN], ['600.00', EN], ['1000.00', EN]]);
 });
 
 test('C2: hreflang es/en/x-default and language switcher on both pages', () => {

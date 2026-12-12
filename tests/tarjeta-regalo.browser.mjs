@@ -8,7 +8,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const base = 'https://mesa-saas-backend.onrender.com/api/public/studios/la-mesa/gift-purchase', clock = '2026-11-04T10:00:00.000Z';
 const mime = {'.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2'};
-const prices = {1: '13000', 2: '24000', 3: '35000', 6: '65000', 12: '110000'};
+const prices = {1: '12000', 2: '22000', 3: '31500', 6: '60000', 12: '100000'};
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#f7b137"/></svg>';
 const quote = months => ({offerId: 'months-' + months, catalogVersion: 'v1', currency: 'EUR', nominalCents: prices[months], payableCents: prices[months],
   snapshot: {version: 1, catalogVersion: 'v1', kind: 'months', months, lessonsPerMonth: 4, lessonMinutes: 120, disciplineChoice: 'recipient'}});
@@ -81,9 +81,19 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
       const f = await scenario({width}); const {page, model} = f;
       try {
         await page.waitForFunction(() => document.body.dataset.giftMode === 'live' && document.querySelectorAll('.offer:enabled').length === 5);
-        assert.equal((await page.locator('.offer').first().textContent()).replace(/\s/g, ' '), '1 mes130,00 €');
+        assert.equal((await page.locator('.offer').first().textContent()).replace(/\s/g, ' '), '1 mes120,00 €120 €/mes');
+        // Sconto progressivo dai prezzi del server: €/mese e risparmio rispetto a 1 mese.
+        assert.deepEqual(await page.locator('.offerdetail').evaluateAll(nodes => nodes.map(node => node.textContent.replace(/\s/g, ' '))),
+          ['120 €/mes', '110 €/mesahorras 20 €', '105 €/mesahorras 45 €', '100 €/mesahorras 120 €', '83,33 €/mesahorras 440 €']);
+        assert.equal(await page.locator('.offer[data-months="12"]').getAttribute('aria-label'), '12 meses, 1000 euros, 83,33\u00a0€/mes, ahorras 440\u00a0€');
         assert.equal(await page.locator('#gift-availability').isVisible(), false);
         assert.equal(await f.overflow(), true); await f.shot('producto');
+        // Desktop: l'anteprima resta ferma (sticky) mentre il modulo scorre; su mobile scorre con la pagina.
+        const previewTop = () => page.evaluate(() => Math.round(document.getElementById('vista-previa').getBoundingClientRect().top));
+        const before = await previewTop(); await page.evaluate(() => window.scrollTo(0, 600)); await page.waitForTimeout(100); const after = await previewTop();
+        if (width >= 1000) { assert.equal(after, 24); assert.ok(await page.evaluate(() => document.querySelector('.visual').getBoundingClientRect().bottom <= innerHeight), 'anteprima intera nello schermo'); }
+        else assert.equal(after, before - 600);
+        await page.evaluate(() => window.scrollTo(0, 0));
         await page.locator('.offer[data-months="3"]').click();
         assert.equal(await page.locator('#included').textContent(), '12 clases de 2 horas');
         await page.locator('input[name=gift-design][value="postcard"]').check();
@@ -96,7 +106,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         assert.equal(await f.overflow(), true);
         await page.locator('[data-checkout]:visible').first().click();
         assert.equal(await page.locator('#checkout-title').textContent(), '¿A quién se la enviamos?');
-        assert.match(await page.locator('.checkout-summary').innerText(), /3 meses[\s\S]*12 clases de 2 horas[\s\S]*350,00\s€/);
+        assert.match(await page.locator('.checkout-summary').innerText(), /3 meses[\s\S]*12 clases de 2 horas[\s\S]*315,00\s€/);
         await page.locator('#buyer-email').fill('buyer@example.invalid'); await page.locator('#recipient-email').fill('lucia@example.invalid');
         assert.equal(await page.locator('#lesson-status').textContent(), 'Rellena tus datos y revisa el regalo antes de pagar.');
         await page.locator('#lesson-review').click();
@@ -118,7 +128,9 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
       const f = await scenario({width, path: '/en/gift-card.html'}); const {page, model} = f;
       try {
         await page.waitForFunction(() => document.body.dataset.giftMode === 'live' && document.querySelectorAll('.offer:enabled').length === 5);
-        assert.equal((await page.locator('.offer').first().textContent()).replace(/\s/g, ' '), '1 month€130.00');
+        assert.equal((await page.locator('.offer').first().textContent()).replace(/\s/g, ' '), '1 month€120.00€120/month');
+        assert.deepEqual(await page.locator('.offersave').allTextContents(), ['save €20', 'save €45', 'save €120', 'save €440']);
+        assert.equal(await page.locator('.offer[data-months="12"] .offerpermonth').textContent(), '€83.33/month');
         assert.equal(await page.locator('.lang-mini a[aria-current="page"]').getAttribute('hreflang'), 'en');
         assert.equal(await f.overflow(), true); await f.shot('en-product');
         await page.locator('.offer[data-months="3"]').click();
@@ -132,7 +144,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         assert.equal(await page.locator('#gift-design-preview img').evaluate(image => image.complete && image.naturalWidth > 0), true);
         await page.locator('[data-checkout]:visible').first().click();
         assert.equal(await page.locator('#checkout-title').textContent(), 'Who should we send it to?');
-        assert.match(await page.locator('.checkout-summary').innerText(), /3 months[\s\S]*12 lessons, 2 hours each[\s\S]*€350\.00/);
+        assert.match(await page.locator('.checkout-summary').innerText(), /3 months[\s\S]*12 lessons, 2 hours each[\s\S]*€315\.00/);
         await page.locator('#buyer-email').fill('mark@example.invalid'); await page.locator('#recipient-email').fill('anna@example.invalid');
         assert.equal(await page.locator('#lesson-status').textContent(), 'Fill in your details and check the gift before you pay.');
         await page.locator('#lesson-review').click();
@@ -198,7 +210,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
       const f = await scenario({width: 1440, mode: 'demo'}); const {page, model} = f;
       try {
         await page.waitForFunction(() => document.querySelectorAll('.offer').length === 5);
-        assert.equal((await page.locator('.offer').nth(1).textContent()).replace(/\s/g, ' '), '2 meses240 €');
+        assert.equal((await page.locator('.offer').nth(1).textContent()).replace(/\s/g, ' '), '2 meses220 €110 €/mesahorras 20 €');
         assert.equal(await page.locator('#gift-design-status').textContent(), 'Diseño Amarillo seleccionado.');
         await page.locator('.offer').nth(3).click(); assert.equal(await page.locator('#included').textContent(), '24 clases de 2 horas');
         assert.equal(model.calls.length, 0); await f.clean();
