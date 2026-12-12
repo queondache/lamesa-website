@@ -1,6 +1,21 @@
 import {resolvePageGiftPurchaseConfig} from './gift-purchase-config.mjs';
 import {lessonCopy} from './gift-lesson-copy.mjs';
-export const LESSON_GIFT_OFFERS = Object.freeze([[1,130],[2,240],[3,350],[6,650],[12,1100]].map(row=>Object.freeze(row)));
+export const LESSON_GIFT_OFFERS = Object.freeze([[1,120],[2,220],[3,315],[6,600],[12,1000]].map(row=>Object.freeze(row)));
+// Sconto progressivo: prezzo al mese e risparmio rispetto a «1 mese × durata». Importi in centesimi.
+// Senza il prezzo base di 1 mese non si mostra nessun risparmio (mai un importo inventato).
+export function lessonOfferSavings(months,payableCents,monthCents){const perMonthCents=Math.round(payableCents/months),saveCents=Number.isInteger(monthCents)&&months>1?monthCents*months-payableCents:0;return {perMonthCents,saveCents:saveCents>0?saveCents:0};}
+export function formatEuros(cents,locale){const value=cents/100;return new Intl.NumberFormat(locale,{style:'currency',currency:'EUR',minimumFractionDigits:Number.isInteger(value)?0:2,maximumFractionDigits:2}).format(value);}
+/** Riempie (o svuota) il dettaglio «€/mese · risparmio» di un bottone durata e ne aggiorna l'etichetta accessibile. */
+export function fillOfferDetail(button,copy,months,payableCents,monthCents){
+ let detail=button.querySelector('.offerdetail');if(!detail){detail=button.ownerDocument.createElement('span');detail.className='offerdetail';button.append(detail);}
+ // Il flusso live ridisegna ogni secondo: niente modifiche al DOM se gli importi non cambiano.
+ const key=String(payableCents)+':'+String(monthCents);if(detail.dataset.key===key)return;detail.dataset.key=key;
+ if(payableCents===null){detail.replaceChildren();button.removeAttribute('aria-label');return;}
+ const base=copy.offerLabel(copy.duration(months),String(payableCents/100));
+ const {perMonthCents,saveCents}=lessonOfferSavings(months,payableCents,monthCents),per=button.ownerDocument.createElement('span');per.className='offerpermonth';per.textContent=copy.perMonth(formatEuros(perMonthCents,copy.numberLocale));
+ const parts=[per];if(saveCents>0){const save=button.ownerDocument.createElement('span');save.className='offersave';save.textContent=copy.save(formatEuros(saveCents,copy.numberLocale));parts.push(save);}
+ detail.replaceChildren(...parts);button.setAttribute('aria-label',[base,...parts.map(node=>node.textContent)].join(', '));
+}
 const designs={yellow:'Giallo',postcard:'Cartolina',ticket:'Biglietto',letter:'Lettera'};
 // Codice e link d'esempio: l'anteprima locale non è mai un buono valido; il testo dipende dalla lingua della pagina.
 let sample=lessonCopy(typeof document==='undefined'?undefined:document).sample,card=lessonCopy(typeof document==='undefined'?undefined:document).card;
@@ -43,7 +58,7 @@ function init(){
  const root=document.getElementById('gift-design-preview');if(!root)return;
  const copy=lessonCopy(document);let chosen=0,design='yellow',scrollBefore=0;
  const price=n=>new Intl.NumberFormat(copy.numberLocale,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n),duration=copy.duration;
- const offers=document.getElementById('offers');offers.replaceChildren(...LESSON_GIFT_OFFERS.map(([n,p],i)=>{const button=element('button','offer');button.type='button';button.dataset.index=String(i);button.setAttribute('aria-label',copy.offerLabel(duration(n),p));button.append(element('span','month',duration(n)),element('span','offerprice',price(p)));button.addEventListener('click',()=>{chosen=i;update();});return button;}));
+ const offers=document.getElementById('offers');offers.replaceChildren(...LESSON_GIFT_OFFERS.map(([n,p],i)=>{const button=element('button','offer');button.type='button';button.dataset.index=String(i);button.append(element('span','month',duration(n)),element('span','offerprice',price(p)));fillOfferDetail(button,copy,n,p*100,LESSON_GIFT_OFFERS[0][1]*100);button.addEventListener('click',()=>{chosen=i;update();});return button;}));
  function update(){const[n,p]=LESSON_GIFT_OFFERS[chosen];document.querySelectorAll('.offer').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===chosen)));document.querySelectorAll('.price').forEach(node=>node.textContent=price(p));document.querySelectorAll('.duration').forEach(node=>node.textContent=duration(n));document.querySelectorAll('.gift-lessons').forEach(node=>node.textContent=copy.lessons(n));document.getElementById('included').textContent=copy.included(n);renderGiftDesign(root,{design,months:n,recipient:document.getElementById('recipient').value,giver:document.getElementById('sender').value,dedication:document.getElementById('dedication').value});}
  ['recipient','sender','dedication'].forEach(id=>document.getElementById(id).addEventListener('input',update));
  document.querySelectorAll('input[name="gift-design"]').forEach(radio=>radio.addEventListener('change',()=>{if(!radio.checked)return;design=radio.value;document.getElementById('gift-design-status').textContent=copy.designSelected(copy.designs[design]);update();}));

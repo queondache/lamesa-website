@@ -59,7 +59,7 @@ test('four approved lesson designs: personalization, keyboard, all durations and
           assert.ok((await preview.locator('[data-field=recipient]').textContent()).includes('Giulia'));
           await preview.screenshot({path:resolve(evidence, `${design}-${width}.png`)});
         }
-        for (const [index,months,price] of [[0,1,130],[1,2,240],[2,3,350],[3,6,650],[4,12,1100]]) {
+        for (const [index,months,price] of [[0,1,120],[1,2,220],[2,3,315],[3,6,600],[4,12,1000]]) {
           await page.locator(`.offer[data-index="${index}"]`).click();
           assert.match(await preview.locator('[data-field=lessons]').textContent(), new RegExp(String(months*4)));
           assert.match(await preview.locator('[data-field=months]').textContent(), new RegExp(String(months)));

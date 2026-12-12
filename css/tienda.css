@@ -92,3 +92,9 @@
  .shop-page { scroll-behavior: auto; }
  .shop-page *, .shop-page *::before, .shop-page *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+/* Tarjeta regalo: invito a regalare classi, tra consegne e collezione. */
+.shop-gift { display: flex; align-items: center; justify-content: space-between; gap: 40px; padding-block: 56px; border-bottom: 1px solid rgb(27 60 139 / 18%); }
+.shop-gift h2 { font-size: clamp(26px,3vw,42px); line-height: 1.2; letter-spacing: -.025em; text-wrap: balance; margin-top: 12px; }
+.shop-gift p:not(.shop-eyebrow) { margin-top: 14px; max-width: 56ch; line-height: 1.7; }
+.shop-gift .shop-button { flex: none; }
+@media (max-width: 700px) { .shop-gift { flex-direction: column; align-items: flex-start; gap: 24px; padding-block: 40px; } .shop-gift .shop-button { width: 100%; } }
