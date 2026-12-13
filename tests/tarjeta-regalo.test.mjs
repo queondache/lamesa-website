@@ -13,7 +13,7 @@ const italian = /\b(?:lezion[ei]|buono|anteprima|collaudo|nessun[oa]?|regala lez
 
 test('tarjeta regalo: Spanish public page with SEO head and canonical URL', () => {
   assert.match(html, /^<!doctype html>\n<html lang="es" data-gift-sales="live">/);
-  assert.match(html, /<title>Tarjeta regalo de clases de cerámica · La Mesa Barcelona<\/title>/);
+  assert.match(html, /<title>Tarjeta regalo de clases de cerámica en Barcelona · La Mesa<\/title>/);
   assert.match(html, /<meta name="description" content="[^"]{80,200}">/);
   assert.match(html, /<link rel="canonical" href="https:\/\/lamesabcn\.com\/tarjeta-regalo\.html">/);
   assert.match(html, /<meta property="og:url" content="https:\/\/lamesabcn\.com\/tarjeta-regalo\.html">/);
