@@ -206,6 +206,30 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
       } finally { await f.context.close(); }
     });
 
+    for (const width of [390, 1440]) await t.test('names are required before leaving step 1 at ' + width + 'px', async () => {
+      const f = await scenario({width}); const {page, model} = f;
+      try {
+        await page.waitForFunction(() => document.body.dataset.giftMode === 'live' && document.querySelectorAll('.offer:enabled').length === 5);
+        await page.locator('[data-checkout]:visible').first().click();
+        assert.equal(await page.locator('#checkout').isHidden(), true, 'senza nomi resta sul passo 1');
+        assert.equal(await page.evaluate(() => document.getElementById('personalizza').open), true);
+        assert.equal(await page.evaluate(() => document.activeElement?.id), 'recipient');
+        await page.locator('#recipient').fill('Lucía'); await page.locator('[data-checkout]:visible').first().click();
+        assert.equal(await page.evaluate(() => document.activeElement?.id), 'sender', 'poi chiede chi la regala');
+        assert.equal(await page.locator('#checkout').isHidden(), true);
+        await page.locator('#sender').fill('Marta'); await page.locator('[data-checkout]:visible').first().click();
+        assert.equal(await page.locator('#checkout').isVisible(), true);
+        assert.equal(await page.locator('#checkout-title').textContent(), '¿A quién se la enviamos?');
+        // Se un nome sparisce (es. sessione ripresa), «Revisar» riporta al campo invece del messaggio generico.
+        await page.locator('#back').click(); await page.locator('#sender').fill(' '); await page.locator('#recipient').fill('Lucía');
+        await page.evaluate(() => { document.getElementById('product').hidden = true; document.getElementById('checkout').hidden = false; });
+        await page.locator('#buyer-email').fill('buyer@example.invalid'); await page.locator('#lesson-review').click();
+        assert.equal(await page.locator('#checkout').isHidden(), true); assert.equal(await page.evaluate(() => document.activeElement?.id), 'sender');
+        assert.equal(model.calls.filter(call => call.path === '/prepare').length, 0, 'nessuna richiesta senza nomi');
+        assert.equal(await f.overflow(), true); await f.clean();
+      } finally { await f.context.close(); }
+    });
+
     await t.test('demo mode still works on the Spanish page with zero API calls', async () => {
       const f = await scenario({width: 1440, mode: 'demo'}); const {page, model} = f;
       try {
