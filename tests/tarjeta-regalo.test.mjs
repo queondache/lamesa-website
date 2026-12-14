@@ -44,7 +44,8 @@ test('tarjeta regalo: only the lesson gift module, strict CSP and no referrer', 
   assert.doesNotMatch(html, /\son[a-z]+=/i);
   for (const id of ['offers', 'included', 'personalizza', 'recipient', 'sender', 'dedication', 'gift-design-preview', 'gift-design-status', 'delivery-title',
     'lesson-delivery-form', 'buyer-email', 'recipient-email', 'delivery', 'date-wrap', 'delivery-date', 'lesson-live', 'lesson-status',
-    'lesson-server-preview', 'lesson-pay', 'lesson-recover', 'lesson-document', 'lesson-new', 'gift-availability'])
+    'lesson-server-preview', 'lesson-pay', 'lesson-recover', 'lesson-document', 'lesson-new', 'gift-availability',
+    'lesson-cart', 'carrito', 'cart-title', 'cart-edit', 'cart-design', 'cart-recipient', 'cart-sender', 'cart-dedication', 'cart-to', 'cart-when', 'cart-buyer'])
     assert.match(html, new RegExp('id="' + id + '"'), 'missing #' + id);
   // Una sola pagina: niente secondo passo, niente «Revisar», un solo bottone per pagare.
   for (const id of ['checkout', 'back', 'lesson-review', 'lesson-edit', 'lesson-preview-pdf']) assert.doesNotMatch(html, new RegExp('id="' + id + '"'), 'old step #' + id);
