@@ -48,6 +48,8 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
   let selectedMonth = 1, catalogPending = true, session, previewSerial = 0, imageGeneration = 0, previewUrl = null, scrollBefore = 0, disposed = false;
   const temporaryUrls = new Set(), requests = new AbortController();
   $('buyer-email').required = true; $('recipient-email').required = false;
+  // I due nomi vanno sulla tarjeta: obbligatori e controllati prima di lasciare il passo 1, dove si vedono.
+  $('recipient').required = true; $('sender').required = true;
   $('delivery-date').min = madridToday();
   const demoStop = root.querySelector('.demo-stop'); if (demoStop) demoStop.hidden = true;
   const banner = root.querySelector('.review span'); if (banner && copy.testBanner) banner.textContent = copy.testBanner;
@@ -71,6 +73,13 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     const date = bound?.chosenSendDate ?? input.date;
     $('delivery').value = date && date !== madridToday() ? 'future' : 'today'; $('delivery-date').value = date; $('date-wrap').hidden = $('delivery').value !== 'future';
   }
+  function missingName() { return ['recipient', 'sender'].map($).find(field => !field.value.trim()) ?? null; }
+  function showMissingName(field) {
+    $('product').hidden = false; root.querySelector('.sticky').hidden = false; $('checkout').hidden = true; root.querySelector('.header>a:last-child').hidden = false;
+    root.getElementById('personalizza').open = true; field.value = field.value.trim();
+    field.scrollIntoView({block: 'center'}); field.focus({preventScroll: true}); field.reportValidity();
+  }
+  function continueToCheckout() { const field = missingName(); if (field) { showMissingName(field); return; } openCheckout(); }
   function openCheckout() {
     scrollBefore = win.scrollY; $('product').hidden = true; root.querySelector('.sticky').hidden = true; $('checkout').hidden = false;
     root.querySelector('.header>a:last-child').hidden = true; win.scrollTo(0, 0); $('checkout-title').focus();
@@ -145,13 +154,14 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
   on($('lesson-delivery-form'), 'submit', event => event.preventDefault());
   for (const node of controls()) on(node, 'input', () => { $('date-wrap').hidden = $('delivery').value !== 'future'; session.setInput(capture()); render(); });
   for (const node of root.querySelectorAll('input[name="gift-design"],#delivery')) on(node, 'change', () => { $('date-wrap').hidden = $('delivery').value !== 'future'; session.setInput(capture()); render(); });
-  for (const node of root.querySelectorAll('[data-checkout]')) on(node, 'click', openCheckout);
+  for (const node of root.querySelectorAll('[data-checkout]')) on(node, 'click', continueToCheckout);
   on($('back'), 'click', () => {
     $('product').hidden = false; root.querySelector('.sticky').hidden = false; $('checkout').hidden = true; root.querySelector('.header>a:last-child').hidden = false;
     win.scrollTo(0, scrollBefore); const selected=buttonFor(selectedMonth); (selected&&!selected.disabled?selected:root.querySelector('#personalizza summary')).focus({preventScroll: true});
   });
   on($('lesson-review'), 'click', async () => {
     const view = session.get(); if (view.boundRequest || view.hasUnresolvedCandidate) { await session.recover(); return; }
+    const unnamed = missingName(); if (unnamed) { showMissingName(unnamed); return; }
     if (!$('lesson-delivery-form').reportValidity()) { text('lesson-status', messages.invalid_body); return; }
     try { const input = capture(), request = lessonPreparation(input, offer()); session.setInput(input); await session.prepare(request); }
     catch { text('lesson-status', messages.invalid_body); }
