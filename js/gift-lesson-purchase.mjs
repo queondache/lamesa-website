@@ -115,6 +115,14 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     text('cart-when', sendDay(bound?.chosenSendDate ?? input.date)); text('cart-buyer', $('buyer-email').value);
     renderGiftDesign($('cart-design'), {design: p?.design ?? input.design, months: Number(bound?.selection.months ?? input.months), recipient, giver, dedication});
   }
+  // Pagina finale dopo il pagamento: grazie, cosa succede adesso, PDF.
+  function fillDone(view) {
+    const bound = view.boundRequest, p = bound?.personalization, input = capture();
+    const recipient = (p?.recipient ?? input.recipient).trim(), giver = (p?.giver ?? input.giver).trim(), dedication = p?.dedication ?? input.dedication;
+    text('done-title', copy.doneTitle(giver, recipient));
+    text('done-email', copy.doneEmail(p?.delivery.email ?? input.email, sendDay(bound?.chosenSendDate ?? input.date)));
+    renderGiftDesign($('done-design'), {design: p?.design ?? input.design, months: Number(bound?.selection.months ?? input.months), recipient, giver, dedication});
+  }
   function missingName() { return ['recipient', 'sender'].map($).find(field => !field.value.trim()) ?? null; }
   function point(field) {
     if (field.closest('#personalizza')) root.getElementById('personalizza').open = true;
@@ -174,7 +182,10 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
       const item = lessonCatalogOffer(catalog.get(months), months); return item?.pricing.status === 'quoted' && item.pricing.checkoutAmountSupported; });
     for (const button of root.querySelectorAll('[data-pay]')) button.disabled = saleUnavailable || catalogPending;
     for (const button of root.querySelectorAll('[data-cart]')) button.disabled = saleUnavailable || catalogPending || locked;
-    if (cart) fillCart(view);
+    const done = view.status === 'registered';
+    if (root.body.dataset.done !== String(done)) { root.body.dataset.done = String(done); if (done) { fillDone(view); win.scrollTo(0, 0); } }
+    $('cart-done').hidden = !done;
+    if (cart && !done) fillCart(view);
     if (view.status === 'registered') clearDraft();
     showAvailability(saleUnavailable ? messages.catalog_unavailable : null);
     const selected = offer(), price = view.summary?.quote ?? (selected?.pricing.status === 'quoted' ? selected.pricing : null);
@@ -195,7 +206,7 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     $('lesson-new').hidden = !(started && finished); $('lesson-new').disabled = view.busy;
     let message = paying || view.busy ? messages.busy : stalled ? messages.unavailable : view.storageBlocked ? messages[view.error] ?? messages.storage : view.expired ? messages.expired :
       messages[view.status] ?? (view.error ? messages[view.error] ?? messages.unavailable : catalogPending ? messages.loading : saleUnavailable ? messages.catalog_unavailable : !selected ? messages.catalog : '');
-    if (view.status === 'registered' && view.error?.startsWith('document_')) message += ' ' + (messages[view.error] ?? messages.document_unavailable);
+    if (view.status === 'registered') { message = ''; text('done-status', view.error === 'document_updating' ? copy.docPreparing : view.error ? (view.error.startsWith('document_') && messages[view.error]) || messages.document_unavailable : ''); }
     text('lesson-status', message); $('lesson-status').dataset.error = String(Boolean(view.error || view.storageBlocked));
     livePanel.setAttribute('aria-busy', String(view.busy));
   }
@@ -206,7 +217,7 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     on(button, 'click', () => { selectedMonth = months; session.setInput(capture()); saveDraft(); render(); }); return button;
   }));
   let storage; try { storage = win.sessionStorage; } catch { storage = {getItem() { throw new Error(); }}; }
-  session = createPurchaseSession({api, storage, config: scoped, input: capture(), onChange: render});
+  session = createPurchaseSession({api, storage, config: scoped, input: capture(), onChange: render, skipServerPreview: true});
   applyInput(session.get().input, session.get().boundRequest);
   // Ricaricando la pagina tornano i dati scritti prima (se nessun pagamento è partito).
   if (!session.get().startDispatched) { const draft = readDraft(); if (draft) { applyInput(draft); session.setInput(capture()); } }
@@ -225,7 +236,9 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     const link = root.createElement('a'); link.href = url; link.download = name; link.referrerPolicy = 'no-referrer'; root.body.append(link); link.click(); link.remove();
     win.setTimeout(() => { win.URL.revokeObjectURL(url); temporaryUrls.delete(url); }, 60000);
   }
-  on($('lesson-document'), 'click', async () => download(await session.document(), copy.documentFile));
+  on($('lesson-document'), 'click', async () => { text('done-status', ''); download(await session.document(), copy.documentFile); render(); });
+  // Il PDF e «Regalar otra» vivono nella pagina finale.
+  $('done-actions').append($('lesson-document'), $('lesson-new'));
   const timer = win.setInterval(render, 1000);
   on(win, 'pagehide', () => { disposed = true; lifecycle.abort(); requests.abort(); session.dispose(); win.clearInterval(timer); imageGeneration++; if (previewUrl) win.URL.revokeObjectURL(previewUrl); for (const url of temporaryUrls) win.URL.revokeObjectURL(url); temporaryUrls.clear(); });
   // Must outlive pagehide: that event aborts the ordinary UI listeners.

@@ -33,8 +33,10 @@ export function createCommand(randomValues = values => globalThis.crypto.getRand
 }
 /** Session protocol, independent of DOM. Persisted client fields nominate requests;
  * only fresh server ACK/preview/payment responses authorize a user-visible transition. */
-export function createPurchaseSession({api, storage, config, input, clock = () => Date.now(), randomValues, onChange = () => {}}) {
-  let record = null, draft = inputSnapshot(input), epoch = 0, serial = 0, disposed = false, paymentObservation = null;
+// skipServerPreview: la pagina mostra già la tarjeta accanto ai campi; si salta l'SVG del server (circa 2 s in meno prima di Stripe).
+export function createPurchaseSession({api, storage, config, input, clock = () => Date.now(), randomValues, onChange = () => {}, skipServerPreview = false}) {
+  // boundRevision: revisione del riepilogo appena legata da bind() alla richiesta corrente (serve quando si salta l'anteprima).
+  let record = null, draft = inputSnapshot(input), epoch = 0, serial = 0, disposed = false, paymentObservation = null, boundRevision = null;
   const state = {busy: false, storageBlocked: false, error: null, summary: null, checkout: null, preview: null, phase: 'editing'};
   const live = (token, generation) => !disposed && epoch === generation && record?.token === token;
   function notify() { if (!disposed) onChange(); }
@@ -83,6 +85,9 @@ export function createPurchaseSession({api, storage, config, input, clock = () =
     return !disposed && !state.storageBlocked && (!state.summary || Date.parse(state.summary.expiresAt) > clock());
   }
   function matchingPreview() {
+    // Senza anteprima server si paga solo un riepilogo ottenuto da bind() per questa stessa richiesta, mai uno letto dopo un ricaricamento.
+    if (skipServerPreview) return Boolean(currentRequest() && state.summary && boundRevision !== null && state.summary.summaryRevision === boundRevision &&
+      state.summary.quote.offerId === currentRequest().selection.offerId);
     return Boolean(currentRequest() && state.summary && state.preview?.displayed && state.preview.revision === state.summary.summaryRevision &&
       sameValue(state.preview.request, currentRequest()));
   }
@@ -118,7 +123,7 @@ export function createPurchaseSession({api, storage, config, input, clock = () =
     if (q.offerId !== request.selection.offerId || summary.delivery.chosenSendDate !== request.chosenSendDate ||
       (q.snapshot.kind === 'months' ? q.snapshot.months !== request.selection.months : Object.hasOwn(request.selection, 'months'))) throw new PurchaseApiError('malformed');
     const next = clone(record); next.bound = name; next[name].unresolved = false; persist(next);
-    acceptSummary(summary, token); state.preview = null; state.phase = 'review'; return true;
+    acceptSummary(summary, token); boundRevision = summary.summaryRevision; state.preview = null; state.phase = 'review'; return true;
   }
   async function preview(token, generation) {
     const request = clone(currentRequest()), revision = state.summary.summaryRevision;
@@ -132,7 +137,7 @@ export function createPurchaseSession({api, storage, config, input, clock = () =
     try {
       const summary = parseSummary(await api.prepare(token, request));
       if (!bind(summary, name, token, generation)) return false;
-      return preview(token, generation);
+      return skipServerPreview || preview(token, generation);
     } catch (error) {
       if (!live(token, generation)) return false;
       // A 400 rejects this call only. It cannot erase an older lost call, even of
@@ -267,7 +272,7 @@ export function createPurchaseSession({api, storage, config, input, clock = () =
       epoch++;
       try { storage.removeItem(config.storageKey); if (storage.getItem(config.storageKey) !== null) throw new Error(); }
       catch { state.storageBlocked = true; state.error = 'storage'; notify(); return false; }
-      record = null; paymentObservation = null; state.summary = null; state.checkout = null; state.preview = null; state.error = null; state.phase = 'editing';
+      record = null; boundRevision = null; paymentObservation = null; state.summary = null; state.checkout = null; state.preview = null; state.error = null; state.phase = 'editing';
       notify(); return true;
     },
     async cancel() {
@@ -280,7 +285,7 @@ export function createPurchaseSession({api, storage, config, input, clock = () =
         epoch++;
         try { storage.removeItem(config.storageKey); if (storage.getItem(config.storageKey) !== null) throw new Error(); }
         catch { state.storageBlocked = true; throw new PurchaseApiError('storage'); }
-        record = null; paymentObservation = null; state.summary = null; state.checkout = null; state.preview = null; state.phase = 'editing'; return true;
+        record = null; boundRevision = null; paymentObservation = null; state.summary = null; state.checkout = null; state.preview = null; state.phase = 'editing'; return true;
       });
     },
     async document() {
