@@ -42,10 +42,13 @@ test('tarjeta regalo: only the lesson gift module, strict CSP and no referrer', 
   assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob:; connect-src https://mesa-saas-backend.onrender.com; base-uri 'none'; object-src 'none'; form-action 'none';");
   assert.equal(csp, read('lezioni.html').match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1]);
   assert.doesNotMatch(html, /\son[a-z]+=/i);
-  for (const id of ['offers', 'included', 'personalizza', 'recipient', 'sender', 'dedication', 'gift-design-preview', 'gift-design-status', 'checkout', 'back',
-    'checkout-title', 'lesson-delivery-form', 'buyer-email', 'recipient-email', 'delivery', 'date-wrap', 'delivery-date', 'lesson-live', 'lesson-status',
-    'lesson-preview-note', 'lesson-server-preview', 'lesson-review', 'lesson-pay', 'lesson-recover', 'lesson-edit', 'lesson-preview-pdf', 'lesson-document', 'gift-availability'])
+  for (const id of ['offers', 'included', 'personalizza', 'recipient', 'sender', 'dedication', 'gift-design-preview', 'gift-design-status', 'delivery-title',
+    'lesson-delivery-form', 'buyer-email', 'recipient-email', 'delivery', 'date-wrap', 'delivery-date', 'lesson-live', 'lesson-status',
+    'lesson-server-preview', 'lesson-pay', 'lesson-recover', 'lesson-document', 'lesson-new', 'gift-availability'])
     assert.match(html, new RegExp('id="' + id + '"'), 'missing #' + id);
+  // Una sola pagina: niente secondo passo, niente «Revisar», un solo bottone per pagare.
+  for (const id of ['checkout', 'back', 'lesson-review', 'lesson-edit', 'lesson-preview-pdf']) assert.doesNotMatch(html, new RegExp('id="' + id + '"'), 'old step #' + id);
+  assert.doesNotMatch(html, /data-checkout/);
 });
 
 test('tarjeta regalo: friendly Spanish unavailability copy and full Spanish message table', () => {

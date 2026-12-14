@@ -259,6 +259,17 @@ export function createPurchaseSession({api, storage, config, input, clock = () =
         return result.outcome === 'open' && paidStatus() === 'open' ? result.checkoutUrl ?? false : false;
       });
     },
+    // Bozza mai mandata al pagamento: si dimentica in locale (sul server scade da sola) per ripartire con i dati della pagina.
+    // Dopo l'avvio del pagamento solo esiti chiusi (pagato, chiuso senza pagare, mai creato) permettono di ricominciare.
+    discard() {
+      if (disposed || state.busy || !record || record.cancelPending) return false;
+      if (record.startDispatched && !['registered', 'closed_unpaid', 'not_created'].includes(paidStatus())) return false;
+      epoch++;
+      try { storage.removeItem(config.storageKey); if (storage.getItem(config.storageKey) !== null) throw new Error(); }
+      catch { state.storageBlocked = true; state.error = 'storage'; notify(); return false; }
+      record = null; paymentObservation = null; state.summary = null; state.checkout = null; state.preview = null; state.error = null; state.phase = 'editing';
+      notify(); return true;
+    },
     async cancel() {
       return exclusive(async () => {
         if (!record || record.startDispatched) throw new PurchaseApiError('needs_recovery');
