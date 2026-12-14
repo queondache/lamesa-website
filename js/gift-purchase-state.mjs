@@ -33,7 +33,8 @@ export function createCommand(randomValues = values => globalThis.crypto.getRand
 }
 /** Session protocol, independent of DOM. Persisted client fields nominate requests;
  * only fresh server ACK/preview/payment responses authorize a user-visible transition. */
-export function createPurchaseSession({api, storage, config, input, clock = () => Date.now(), randomValues, onChange = () => {}}) {
+// skipServerPreview: la pagina mostra già la tarjeta accanto ai campi; si salta l'SVG del server (circa 2 s in meno prima di Stripe).
+export function createPurchaseSession({api, storage, config, input, clock = () => Date.now(), randomValues, onChange = () => {}, skipServerPreview = false}) {
   let record = null, draft = inputSnapshot(input), epoch = 0, serial = 0, disposed = false, paymentObservation = null;
   const state = {busy: false, storageBlocked: false, error: null, summary: null, checkout: null, preview: null, phase: 'editing'};
   const live = (token, generation) => !disposed && epoch === generation && record?.token === token;
@@ -83,6 +84,7 @@ export function createPurchaseSession({api, storage, config, input, clock = () =
     return !disposed && !state.storageBlocked && (!state.summary || Date.parse(state.summary.expiresAt) > clock());
   }
   function matchingPreview() {
+    if (skipServerPreview) return Boolean(currentRequest() && state.summary);
     return Boolean(currentRequest() && state.summary && state.preview?.displayed && state.preview.revision === state.summary.summaryRevision &&
       sameValue(state.preview.request, currentRequest()));
   }
@@ -132,7 +134,7 @@ export function createPurchaseSession({api, storage, config, input, clock = () =
     try {
       const summary = parseSummary(await api.prepare(token, request));
       if (!bind(summary, name, token, generation)) return false;
-      return preview(token, generation);
+      return skipServerPreview || preview(token, generation);
     } catch (error) {
       if (!live(token, generation)) return false;
       // A 400 rejects this call only. It cannot erase an older lost call, even of

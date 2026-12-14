@@ -32,7 +32,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
     async function scenario({width, mode = 'live', catalogStatus = 200, path: pagePath = '/tarjeta-regalo.html'}) {
       const context = await browser.newContext({viewport: {width, height: width === 390 ? 844 : 1100}, timezoneId: 'Europe/Madrid', reducedMotion: 'reduce'});
       const page = await context.newPage(); page.setDefaultTimeout(10000); await page.clock.install({time: new Date(clock)});
-      const model = {calls: [], errors: [], remote: [], starts: 0, commands: new Map()};
+      const model = {calls: [], errors: [], remote: [], starts: 0, commands: new Map(), payment: 'unconfirmed', documentUpdating: 0};
       page.on('pageerror', error => model.errors.push(error.message));
       page.on('console', message => { if (message.type() === 'error' && !(catalogStatus !== 200 && /status of 503/.test(message.text()))) model.errors.push(message.text()); });
       await context.addInitScript(() => document.addEventListener('securitypolicyviolation', event => console.error('CSP violation: ' + event.violatedDirective + ' ' + event.blockedURI)));
@@ -62,11 +62,16 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
             pricing: {status: 'quoted', nominalCents: q.nominalCents, payableCents: q.payableCents, checkoutAmountSupported: true}}]}); return;
         }
         if (path === '/prepare') { if (!model.commands.has(token)) model.commands.set(token, {request: body, confirmed: false}); await json(summary(model.commands.get(token))); return; }
+        if (path === '/document.pdf') {
+          if (model.documentUpdating > 0) { model.documentUpdating--; await json({code: 'document_updating'}, 409); return; }
+          await route.fulfill({headers: {...headers, 'Content-Type': 'application/pdf'}, body: '%PDF-1.4 synthetic'}); return;
+        }
         const command = model.commands.get(token); if (!command) { await json({code: 'purchase_unavailable'}, 404); return; }
-        if (path === '') { await json({...summary(command), payment: 'unconfirmed'}); return; }
+        if (path === '') { await json({...summary(command), payment: model.payment}); return; }
+        if (path === '/document-access') { await json({orderId: 'order_synthetic', giftId: 'gift_synthetic', token: 'mgv1.synthetic', expiresAt: '2026-11-09T12:00:00Z'}); return; }
         if (path === '/preview.svg') { await route.fulfill({headers: {...headers, 'Content-Type': 'image/svg+xml'}, body: svg}); return; }
         if (path === '/confirm') { command.confirmed = true; await json({...summary(command), outcome: 'confirmed'}); return; }
-        if (path === '/checkout' || path === '/checkout/reconcile') { await json({outcome: model.starts ? 'open' : 'unstarted', checkoutRevision: 1}); return; }
+        if (path === '/checkout' || path === '/checkout/reconcile') { await json({outcome: model.payment === 'registered' ? 'registered' : model.starts ? 'open' : 'unstarted', checkoutRevision: 1}); return; }
         if (path === '/checkout/start') { model.starts++; await json({outcome: 'open', checkoutRevision: 1, checkoutUrl: 'https://checkout.stripe.com/c/pay/synthetic'}); return; }
         assert.fail('Unexpected synthetic endpoint ' + path);
       });
@@ -120,7 +125,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         assert.equal(await f.overflow(), true); await f.shot('carrito');
         assert.equal(model.starts, 0);
         await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**'); assert.equal(model.starts, 1);
-        assert.deepEqual(model.calls.filter(call => !call.path.startsWith('/catalog')).map(call => call.path), ['/prepare', '/preview.svg', '/confirm', '/checkout', '/checkout/start']);
+        assert.deepEqual(model.calls.filter(call => !call.path.startsWith('/catalog')).map(call => call.path), ['/prepare', '/confirm', '/checkout', '/checkout/start']);
         const prepared = model.calls.find(call => call.path === '/prepare').body;
         assert.deepEqual(prepared.selection, {offerId: 'months-3', months: 3});
         assert.equal(prepared.personalization.locale, 'es'); assert.equal(prepared.personalization.design, 'postcard');
@@ -238,6 +243,33 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         await page.locator('.offer[data-months="6"]').click(); await add(); await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**');
         assert.equal(model.calls.filter(call => call.path === '/prepare').at(-1).body.selection.months, 6, 'ripartito con i dati nuovi');
         assert.equal(await f.overflow(), true); await f.clean();
+      } finally { await f.context.close(); }
+    });
+
+    for (const width of [390, 1440]) await t.test('after payment: thank-you page, PDF preparing then ready at ' + width + 'px', async () => {
+      const f = await scenario({width}); const {page, model} = f;
+      try {
+        await page.waitForFunction(() => document.body.dataset.giftMode === 'live' && document.querySelectorAll('.offer:enabled').length === 5);
+        await page.locator('#recipient').fill('Lau'); await page.locator('#sender').fill('Andre'); await page.locator('#buyer-email').fill('buyer@example.invalid');
+        await page.locator('#recipient-email').fill('lau@example.invalid');
+        await page.locator('[data-cart]:visible').first().click(); await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**');
+        // Il server anteprima SVG non viene più chiamato: la tarjeta è già visibile accanto ai campi.
+        assert.equal(model.calls.some(call => call.path === '/preview.svg'), false);
+        model.payment = 'registered'; model.documentUpdating = 1;
+        await page.goBack(); await page.waitForFunction(() => document.body.dataset.done === 'true', null, {timeout: 15000});
+        assert.equal(await page.locator('#done-title').textContent(), '¡Gracias, Andre! El regalo para Lau está en camino.');
+        assert.match(await page.locator('#done-email').textContent(), /^A lau@example\.invalid · Hoy, después del pago$/);
+        assert.equal(await page.locator('.cart-grid').isVisible(), false); assert.equal(await page.locator('#cart-edit').isVisible(), false);
+        assert.equal(await page.locator('#lesson-document').isVisible(), true); assert.equal(await page.locator('#lesson-new').isVisible(), true);
+        assert.equal(await f.overflow(), true); await f.shot('gracias');
+        // Primo clic: PDF ancora in preparazione → messaggio chiaro, niente bottone «rotto».
+        await page.locator('#lesson-document').click();
+        await page.waitForFunction(() => /preparando el PDF/.test(document.getElementById('done-status').textContent));
+        model.errors.length = 0;
+        const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#lesson-document').click()]);
+        assert.equal(download.suggestedFilename(), 'tarjeta-regalo-la-mesa.pdf');
+        assert.equal(await page.locator('#done-status').textContent(), '');
+        await f.clean();
       } finally { await f.context.close(); }
     });
 
