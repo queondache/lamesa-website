@@ -99,7 +99,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         await page.locator('input[name=gift-design][value="postcard"]').check();
         await page.locator('#recipient').fill('Lucía'); await page.locator('#sender').fill('Marta'); await page.locator('#dedication').fill('Para ti, con cariño');
         const preview = await page.locator('#gift-design-preview').innerText();
-        assert.match(preview, /Lucía/); assert.match(preview, /Para ti, con cariño/); assert.match(preview, /3 meses/); assert.match(preview, /LLEGA TRAS EL PAGO/);
+        assert.match(preview, /Lucía/); assert.match(preview, /Para ti, con cariño/); assert.match(preview, /3 meses/); assert.doesNotMatch(preview, /LLEGA TRAS EL PAGO|Escanea|QR|Se activa/i, 'anteprima senza istruzioni');
         assert.doesNotMatch(preview, /ESEMPIO|esempio/);
         assert.equal(await page.locator('#gift-design-preview article').getAttribute('lang'), 'es');
         assert.equal(await page.locator('.lang-mini a[aria-current="page"]').getAttribute('hreflang'), 'es');
@@ -144,7 +144,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         assert.equal(await page.locator('#gift-design-preview article').getAttribute('lang'), 'en');
         await page.locator('#recipient').fill('Anna'); await page.locator('#sender').fill('Mark'); await page.locator('#dedication').fill('Enjoy every minute');
         const preview = await page.locator('#gift-design-preview').innerText();
-        assert.match(preview, /Anna/); assert.match(preview, /Enjoy every minute/); assert.match(preview, /SENT AFTER PAYMENT/); assert.match(preview, /CERAMICS LESSONS/);
+        assert.match(preview, /Anna/); assert.match(preview, /Enjoy every minute/); assert.doesNotMatch(preview, /SENT AFTER PAYMENT|Scan|QR|activated/i, 'preview without instructions'); assert.match(preview, /CERAMICS LESSONS/);
         assert.doesNotMatch(preview, /CÓDIGO|clases|regalo|ESEMPIO/i);
         assert.equal(await page.locator('#gift-design-preview img').evaluate(image => image.complete && image.naturalWidth > 0), true);
         assert.equal(await page.locator('#delivery-title').textContent(), '3. Who should we send it to?');

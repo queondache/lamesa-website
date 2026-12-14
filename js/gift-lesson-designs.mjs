@@ -30,9 +30,9 @@ function giver(value){return field('giver',value,'lg-giver');}
 function message(value){return field('dedication',value,'lg-message','p');}
 function months(value){return field('months',card.months(value));}
 function lessons(value){return field('lessons',value*4,'lg-lesson-number');}
-function exampleQr(){const box=element('div','lg-example-qr');box.setAttribute('aria-label',card.qrLabel);box.append(element('i','lg-finder a'),element('i','lg-finder b'),element('i','lg-finder c'),element('span','',card.qrText));return box;}
-function how(){const row=element('section','lg-how');row.append(exampleQr());const text=element('div','lg-how-copy');text.append(element('h3','lg-label',card.howTitle));for(const [number,copy]of card.howSteps.map((step,index)=>[index+1,step])){const p=element('p','lg-instruction');p.append(element('b','',number+' '),document.createTextNode(copy));text.append(p);}const code=element('p','lg-code-row');code.append(element('span','lg-small-label',card.codeLabel),element('strong','lg-code',sample.code));const link=element('p','lg-link-row');link.append(element('span','lg-small-label',card.linkLabel),element('span','lg-example-link',sample.link));text.append(code,link);row.append(text);return row;}
-function conditions(yellow=false){const node=element('footer','lg-conditions');const texts=yellow?card.conditionsShort:card.conditions;if(yellow)texts.forEach(text=>node.append(element('p','',text)));else{for(const group of [texts.slice(0,3),texts.slice(3)]){const column=element('div');group.forEach(text=>column.append(element('p','',text)));node.append(column);}}return node;}
+// Anteprima sul sito: senza istruzioni, QR, codice e condizioni (stanno solo nella tarjeta vera, dopo il pagamento).
+function how(){return document.createDocumentFragment();}
+function conditions(){return document.createDocumentFragment();}
 function amount(n,detail){const panel=element('section','lg-amount');const words=element('div','lg-amount-copy');words.append(element('h3','lg-label',card.amountTitle));const p=element('p');p.append(months(n),document.createTextNode(detail));words.append(p);panel.append(lessons(n),words);return panel;}
 function donor(name){const p=element('p','lg-donor');p.append(document.createTextNode(card.donor),giver(name));return p;}
 export function renderGiftDesign(root,{design='yellow',months:count=1,recipient:to='',giver:from='',dedication=''}){
@@ -43,7 +43,7 @@ export function renderGiftDesign(root,{design='yellow',months:count=1,recipient:
  const paper=element('article','lg-paper lg-'+design);paper.lang=card.lang;paper.setAttribute('aria-label',sample.label);
  if(design==='yellow'){
   paper.append(logo(),label(card.yellowFor),recipient(who),donor(sender),amount(count,card.yellowDetail),message(note));
-  const bottom=element('div','lg-yellow-bottom'),row=element('div','lg-yellow-use'),copy=element('div');copy.append(element('p','lg-yellow-instruction',card.yellowInstruction),element('strong','lg-code',sample.code),element('p','lg-example-link',sample.link));row.append(exampleQr(),copy);bottom.append(row,conditions(true));paper.append(bottom);
+  
  }else if(design==='postcard'){
   const front=element('section','lg-postcard-front');front.append(label(card.postcardTitle));const stamp=element('div','lg-stamp');stamp.setAttribute('aria-hidden','true');stamp.append(logo());front.append(stamp);const title=element('h2','lg-postcard-title');title.append(months(count),document.createTextNode(card.postcardCeramics));front.append(title);const detail=element('p','lg-postcard-detail');detail.append(field('lessons',count*4),document.createTextNode(card.postcardDetail));front.append(detail);const columns=element('div','lg-postcard-columns'),ded=element('div');ded.append(label(card.postcardMessage),message(note));const names=element('div','lg-postcard-names');names.append(label(card.to),recipient(who),label(card.from),giver(sender));columns.append(ded,names);front.append(columns);paper.append(front,element('div','lg-fold',card.fold));const summary=element('p','lg-postcard-summary');summary.append(element('span','lg-label',card.summaryLabel),months(count),document.createTextNode(' · '),field('lessons',count*4),document.createTextNode(card.summaryDetail));paper.append(summary,how(),conditions());
  }else if(design==='ticket'){
