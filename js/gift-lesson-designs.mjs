@@ -43,7 +43,6 @@ export function renderGiftDesign(root,{design='yellow',months:count=1,recipient:
  const paper=element('article','lg-paper lg-'+design);paper.lang=card.lang;paper.setAttribute('aria-label',sample.label);
  if(design==='yellow'){
   paper.append(logo(),label(card.yellowFor),recipient(who),donor(sender),amount(count,card.yellowDetail),message(note));
-  
  }else if(design==='postcard'){
   const front=element('section','lg-postcard-front');front.append(label(card.postcardTitle));const stamp=element('div','lg-stamp');stamp.setAttribute('aria-hidden','true');stamp.append(logo());front.append(stamp);const title=element('h2','lg-postcard-title');title.append(months(count),document.createTextNode(card.postcardCeramics));front.append(title);const detail=element('p','lg-postcard-detail');detail.append(field('lessons',count*4),document.createTextNode(card.postcardDetail));front.append(detail);const columns=element('div','lg-postcard-columns'),ded=element('div');ded.append(label(card.postcardMessage),message(note));const names=element('div','lg-postcard-names');names.append(label(card.to),recipient(who),label(card.from),giver(sender));columns.append(ded,names);front.append(columns);paper.append(front,element('div','lg-fold',card.fold));const summary=element('p','lg-postcard-summary');summary.append(element('span','lg-label',card.summaryLabel),months(count),document.createTextNode(' · '),field('lessons',count*4),document.createTextNode(card.summaryDetail));paper.append(summary,how(),conditions());
  }else if(design==='ticket'){

@@ -41,11 +41,11 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
   function showAvailability(message) { const node = $('gift-availability'); if (!node) return; node.textContent = message ?? ''; node.hidden = !message; }
   if (config.mode !== 'live') {
     text('lesson-status', copy.purchaseOff); showAvailability(copy.purchaseOff);
-    for (const button of root.querySelectorAll('[data-pay],.lesson-actions button')) button.disabled = true;
+    for (const button of root.querySelectorAll('[data-pay],[data-cart],.lesson-actions button')) button.disabled = true;
     return () => lifecycle.abort();
   }
   const api = createGiftPurchaseApi(config), scoped = lessonSessionConfig(config), catalog = new Map();
-  let selectedMonth = 1, catalogPending = true, session, previewSerial = 0, imageGeneration = 0, previewUrl = null, disposed = false, paying = false;
+  let stalled = false, selectedMonth = 1, catalogPending = true, session, previewSerial = 0, imageGeneration = 0, previewUrl = null, disposed = false, paying = false;
   const temporaryUrls = new Set(), requests = new AbortController();
   $('buyer-email').required = true; $('recipient-email').required = false;
   // I due nomi vanno sulla tarjeta: obbligatori, controllati prima di pagare.
@@ -127,7 +127,7 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     if (paying || !session) return;
     const view0 = session.get(), invalid = view0.startDispatched ? null : firstInvalid();
     if (invalid) { leaveCartUrl(); render(); point(invalid); return; }
-    paying = true; render();
+    paying = true; stalled = false; render();
     try {
       let view = session.get();
       if (view.status === 'open') { const url = await session.resume(); if (typeof url === 'string') win.location.assign(url); return; }
@@ -136,7 +136,8 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
       let request; try { request = lessonPreparation(capture(), offer()); } catch { text('lesson-status', messages.invalid_body); return; }
       session.setInput(capture());
       await session.prepare(request);
-      if (!await until(() => { const v = session.get(); return v.matched || Boolean(v.error); }) || session.get().error) return;
+      if (!await until(() => { const v = session.get(); return v.matched || Boolean(v.error); })) { stalled = true; return; }
+      if (session.get().error) return;
       const url = await session.pay(); if (typeof url === 'string') win.location.assign(url);
     } finally { paying = false; render(); }
   }
@@ -192,7 +193,7 @@ export function mountLessonGiftPurchase(config, root = document, win = window) {
     text('lesson-recover', view.cancelPending ? copy.recoverCancel : copy.recover);
     $('lesson-document').hidden = view.status !== 'registered'; $('lesson-document').disabled = !view.canDownload;
     $('lesson-new').hidden = !(started && finished); $('lesson-new').disabled = view.busy;
-    let message = paying || view.busy ? messages.busy : view.storageBlocked ? messages[view.error] ?? messages.storage : view.expired ? messages.expired :
+    let message = paying || view.busy ? messages.busy : stalled ? messages.unavailable : view.storageBlocked ? messages[view.error] ?? messages.storage : view.expired ? messages.expired :
       messages[view.status] ?? (view.error ? messages[view.error] ?? messages.unavailable : catalogPending ? messages.loading : saleUnavailable ? messages.catalog_unavailable : !selected ? messages.catalog : '');
     if (view.status === 'registered' && view.error?.startsWith('document_')) message += ' ' + (messages[view.error] ?? messages.document_unavailable);
     text('lesson-status', message); $('lesson-status').dataset.error = String(Boolean(view.error || view.storageBlocked));
