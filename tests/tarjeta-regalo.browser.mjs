@@ -99,27 +99,32 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         await page.locator('input[name=gift-design][value="postcard"]').check();
         await page.locator('#recipient').fill('Lucía'); await page.locator('#sender').fill('Marta'); await page.locator('#dedication').fill('Para ti, con cariño');
         const preview = await page.locator('#gift-design-preview').innerText();
-        assert.match(preview, /Lucía/); assert.match(preview, /Para ti, con cariño/); assert.match(preview, /3 meses/); assert.match(preview, /CÓDIGO-DE-EJEMPLO/);
+        assert.match(preview, /Lucía/); assert.match(preview, /Para ti, con cariño/); assert.match(preview, /3 meses/); assert.doesNotMatch(preview, /LLEGA TRAS EL PAGO|Escanea|QR|Se activa/i, 'anteprima senza istruzioni');
         assert.doesNotMatch(preview, /ESEMPIO|esempio/);
         assert.equal(await page.locator('#gift-design-preview article').getAttribute('lang'), 'es');
         assert.equal(await page.locator('.lang-mini a[aria-current="page"]').getAttribute('hreflang'), 'es');
         assert.equal(await f.overflow(), true);
-        await page.locator('[data-checkout]:visible').first().click();
-        assert.equal(await page.locator('#checkout-title').textContent(), '¿A quién se la enviamos?');
-        assert.match(await page.locator('.checkout-summary').innerText(), /3 meses[\s\S]*12 clases de 2 horas[\s\S]*315,00\s€/);
+        // Una sola pagina: email e data sotto i nomi, un solo bottone che apre il pagamento.
+        assert.equal(await page.locator('#delivery-title').textContent(), '3. ¿A quién se la enviamos?');
+        assert.match(await page.locator('#lesson-cart').innerText(), /^Añadir al carrito\s+315,00\s€/);
         await page.locator('#buyer-email').fill('buyer@example.invalid'); await page.locator('#recipient-email').fill('lucia@example.invalid');
-        assert.equal(await page.locator('#lesson-status').textContent(), 'Rellena tus datos y revisa el regalo antes de pagar.');
-        await page.locator('#lesson-review').click();
-        await page.waitForFunction(() => !document.querySelector('#lesson-pay').disabled);
-        assert.equal(await page.locator('#lesson-status').textContent(), 'Revisa la vista previa y el resumen. El pago solo empieza cuando lo confirmes.');
-        assert.equal(await page.locator('#lesson-server-preview').isVisible(), true);
+        assert.equal(await f.overflow(), true); await f.shot('prodotto-completo');
+        // Carrello: riepilogo senza nessuna chiamata al server, poi un solo «Pagar».
+        await page.locator('[data-cart]:visible').first().click();
+        assert.equal(new URL(page.url()).hash, '#carrito'); assert.equal(await page.locator('#offers').isVisible(), false);
+        assert.equal(await page.locator('#cart-recipient').textContent(), 'Lucía'); assert.equal(await page.locator('#cart-to').textContent(), 'lucia@example.invalid');
+        assert.equal(await page.locator('#cart-buyer').textContent(), 'buyer@example.invalid');
+        assert.match(await page.locator('#lesson-pay').innerText(), /^Pagar\s+315,00\s€/);
+        assert.equal(await page.locator('#lesson-server-preview').isVisible(), false);
+        assert.equal(model.calls.filter(call => !call.path.startsWith('/catalog')).length, 0);
+        assert.equal(await f.overflow(), true); await f.shot('carrito');
+        assert.equal(model.starts, 0);
+        await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**'); assert.equal(model.starts, 1);
+        assert.deepEqual(model.calls.filter(call => !call.path.startsWith('/catalog')).map(call => call.path), ['/prepare', '/preview.svg', '/confirm', '/checkout', '/checkout/start']);
         const prepared = model.calls.find(call => call.path === '/prepare').body;
         assert.deepEqual(prepared.selection, {offerId: 'months-3', months: 3});
         assert.equal(prepared.personalization.locale, 'es'); assert.equal(prepared.personalization.design, 'postcard');
         assert.deepEqual(prepared.personalization.delivery, {to: 'recipient', email: 'lucia@example.invalid'});
-        assert.equal(await f.overflow(), true); await f.shot('revision');
-        assert.equal(model.starts, 0);
-        await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**'); assert.equal(model.starts, 1);
         await f.clean();
       } finally { await f.context.close(); }
     });
@@ -139,23 +144,20 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         assert.equal(await page.locator('#gift-design-preview article').getAttribute('lang'), 'en');
         await page.locator('#recipient').fill('Anna'); await page.locator('#sender').fill('Mark'); await page.locator('#dedication').fill('Enjoy every minute');
         const preview = await page.locator('#gift-design-preview').innerText();
-        assert.match(preview, /Anna/); assert.match(preview, /Enjoy every minute/); assert.match(preview, /SAMPLE-CODE/); assert.match(preview, /CERAMICS LESSONS/);
+        assert.match(preview, /Anna/); assert.match(preview, /Enjoy every minute/); assert.doesNotMatch(preview, /SENT AFTER PAYMENT|Scan|QR|activated/i, 'preview without instructions'); assert.match(preview, /CERAMICS LESSONS/);
         assert.doesNotMatch(preview, /CÓDIGO|clases|regalo|ESEMPIO/i);
         assert.equal(await page.locator('#gift-design-preview img').evaluate(image => image.complete && image.naturalWidth > 0), true);
-        await page.locator('[data-checkout]:visible').first().click();
-        assert.equal(await page.locator('#checkout-title').textContent(), 'Who should we send it to?');
-        assert.match(await page.locator('.checkout-summary').innerText(), /3 months[\s\S]*12 lessons, 2 hours each[\s\S]*€315\.00/);
+        assert.equal(await page.locator('#delivery-title').textContent(), '3. Who should we send it to?');
         await page.locator('#buyer-email').fill('mark@example.invalid'); await page.locator('#recipient-email').fill('anna@example.invalid');
-        assert.equal(await page.locator('#lesson-status').textContent(), 'Fill in your details and check the gift before you pay.');
-        await page.locator('#lesson-review').click();
-        await page.waitForFunction(() => !document.querySelector('#lesson-pay').disabled);
-        assert.equal(await page.locator('#lesson-pay').textContent(), 'Confirm and go to payment');
+        await page.locator('[data-cart]:visible').first().click();
+        assert.equal(await page.locator('#cart-title').textContent(), 'Your cart'); assert.equal(await page.locator('#cart-recipient').textContent(), 'Anna');
+        assert.match(await page.locator('#lesson-pay').innerText(), /^Pay\s+€315\.00/);
+        assert.doesNotMatch(await page.locator('body').innerText(), /clases|regalo|Comprobar|Revisa|Check the gift/);
+        assert.equal(await f.overflow(), true); await f.shot('en-cart');
+        await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**'); assert.equal(model.starts, 1);
         const prepared = model.calls.find(call => call.path === '/prepare').body;
         assert.equal(prepared.personalization.locale, 'en', 'the English page must send locale en');
         assert.equal(prepared.personalization.design, 'ticket');
-        assert.doesNotMatch(await page.locator('body').innerText(), /clases|regalo|Comprobar|Revisa/);
-        assert.equal(await f.overflow(), true); await f.shot('en-review');
-        await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**'); assert.equal(model.starts, 1);
         await f.clean();
       } finally { await f.context.close(); }
     });
@@ -177,7 +179,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         const notice = await page.locator('#gift-availability').textContent();
         assert.match(notice, /^La tarjeta regalo estará disponible muy pronto\./);
         assert.doesNotMatch(await page.locator('body').innerText(), /503|error|server|unavailable/i);
-        for (const button of await page.locator('[data-checkout]').all()) assert.equal(await button.isDisabled(), true);
+        for (const button of await page.locator('[data-pay],[data-cart]').all()) assert.equal(await button.isDisabled(), true);
         assert.equal(await page.locator('.offer:enabled').count(), 0);
         assert.equal(model.calls.some(call => call.path === '/prepare'), false);
         assert.equal(await f.overflow(), true); await f.shot('no-disponible');
@@ -206,26 +208,35 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
       } finally { await f.context.close(); }
     });
 
-    for (const width of [390, 1440]) await t.test('names are required before leaving step 1 at ' + width + 'px', async () => {
+    for (const width of [390, 1440]) await t.test('cart checks names and email, survives reload and back at ' + width + 'px', async () => {
       const f = await scenario({width}); const {page, model} = f;
       try {
         await page.waitForFunction(() => document.body.dataset.giftMode === 'live' && document.querySelectorAll('.offer:enabled').length === 5);
-        await page.locator('[data-checkout]:visible').first().click();
-        assert.equal(await page.locator('#checkout').isHidden(), true, 'senza nomi resta sul passo 1');
-        assert.equal(await page.evaluate(() => document.getElementById('personalizza').open), true);
-        assert.equal(await page.evaluate(() => document.activeElement?.id), 'recipient');
-        await page.locator('#recipient').fill('Lucía'); await page.locator('[data-checkout]:visible').first().click();
-        assert.equal(await page.evaluate(() => document.activeElement?.id), 'sender', 'poi chiede chi la regala');
-        assert.equal(await page.locator('#checkout').isHidden(), true);
-        await page.locator('#sender').fill('Marta'); await page.locator('[data-checkout]:visible').first().click();
-        assert.equal(await page.locator('#checkout').isVisible(), true);
-        assert.equal(await page.locator('#checkout-title').textContent(), '¿A quién se la enviamos?');
-        // Se un nome sparisce (es. sessione ripresa), «Revisar» riporta al campo invece del messaggio generico.
-        await page.locator('#back').click(); await page.locator('#sender').fill(' '); await page.locator('#recipient').fill('Lucía');
-        await page.evaluate(() => { document.getElementById('product').hidden = true; document.getElementById('checkout').hidden = false; });
-        await page.locator('#buyer-email').fill('buyer@example.invalid'); await page.locator('#lesson-review').click();
-        assert.equal(await page.locator('#checkout').isHidden(), true); assert.equal(await page.evaluate(() => document.activeElement?.id), 'sender');
-        assert.equal(model.calls.filter(call => call.path === '/prepare').length, 0, 'nessuna richiesta senza nomi');
+        const add = () => page.locator('[data-cart]:visible').first().click(), focused = () => page.evaluate(() => document.activeElement?.id);
+        await add(); assert.equal(await focused(), 'recipient'); assert.equal(new URL(page.url()).hash, '');
+        await page.locator('#recipient').fill('Lucía'); await page.locator('#sender').fill(' '); await add();
+        assert.equal(await focused(), 'sender', 'solo spazi = vuoto');
+        await page.locator('#sender').fill('Marta'); await add(); assert.equal(await focused(), 'buyer-email');
+        await page.locator('#buyer-email').fill('non-valida'); await add(); assert.equal(await focused(), 'buyer-email');
+        await page.locator('#buyer-email').fill('buyer@example.invalid'); await page.locator('.offer[data-months="2"]').click(); await add();
+        assert.equal(await page.locator('#carrito').isVisible(), true);
+        // Ricarica nel carrello: stesso carrello, stessi dati. Nessuna richiesta al server finora.
+        await page.reload(); await page.waitForFunction(() => document.querySelectorAll('.offer:enabled').length === 5);
+        assert.equal(await page.locator('#carrito').isVisible(), true); assert.equal(await page.locator('#cart-sender').textContent(), 'Marta');
+        assert.match(await page.locator('#cart-to').textContent(), /buyer@example\.invalid/);
+        // Indietro del browser: torna al prodotto, tutto modificabile e compilato.
+        await page.goBack(); await page.waitForFunction(() => document.body.dataset.view === 'product');
+        assert.equal(await page.locator('#recipient').isEnabled(), true); assert.equal(await page.locator('#recipient').inputValue(), 'Lucía');
+        assert.equal(await page.locator('.offer:enabled').count(), 5);
+        // Pagamento interrotto prima di Stripe: «Modificar el regalo» riporta al prodotto senza blocchi.
+        await add(); await page.route('**/gift-purchase/confirm', route => route.abort('failed'));
+        await page.locator('#lesson-pay').click(); await page.waitForFunction(() => document.getElementById('lesson-status').dataset.error === 'true');
+        assert.equal(model.starts, 0); assert.deepEqual(model.errors, ['Failed to load resource: net::ERR_FAILED']); model.errors.length = 0;
+        await page.unroute('**/gift-purchase/confirm');
+        await page.locator('#cart-edit').click(); await page.waitForFunction(() => document.body.dataset.view === 'product');
+        assert.equal(await page.locator('#recipient').isEnabled(), true);
+        await page.locator('.offer[data-months="6"]').click(); await add(); await page.locator('#lesson-pay').click(); await page.waitForURL('https://checkout.stripe.com/**');
+        assert.equal(model.calls.filter(call => call.path === '/prepare').at(-1).body.selection.months, 6, 'ripartito con i dati nuovi');
         assert.equal(await f.overflow(), true); await f.clean();
       } finally { await f.context.close(); }
     });
