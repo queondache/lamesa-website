@@ -329,3 +329,25 @@ test('HOURS four-language rights promise alternation over one balance, with the 
  const checks = {es: [/modelado.*torno/i, /único saldo/i], en: [/handbuilding.*wheel/i, /shared balance/i], ca: [/modelat.*torn/i, /únic saldo/i], pt: [/modelagem.*roda/i, /único saldo/i]};
  for (const [lang, patterns] of Object.entries(checks)) for (const pattern of patterns) assert.match(purchaseMessages[lang].hoursRights, pattern);
 });
+
+test('skipServerPreview: a summary read back after reload is never payable without a fresh bind', async () => {
+  const {PurchaseApiError} = await import('../js/gift-purchase-api.mjs');
+  const quote = {offerId: 'months', catalogVersion: 'v', currency: 'EUR', nominalCents: '12000', payableCents: '10000',
+    snapshot: {version: 1, catalogVersion: 'v', kind: 'months', months: 1, lessonsPerMonth: 4, lessonMinutes: 120, disciplineChoice: 'recipient'}};
+  const other = {...quote, offerId: 'months-6', nominalCents: '60000', payableCents: '50000', snapshot: {...quote.snapshot, months: 6}};
+  const first = {phase: 'draft', summaryRevision: 1, quote, delivery: {chosenSendDate: '2026-11-03', mode: 'scheduled', scheduledAt: '2026-11-03T08:00:00Z'},
+    expiresAt: '2026-11-09T12:00:00Z', orderId: null, summaryConfirmedAt: null};
+  const months = {selection: {offerId: 'months', months: 1}, personalization: {design: 'vessels', locale: 'es', giver: 'A', recipient: 'B', dedication: '',
+    delivery: {to: 'recipient', email: 'x@example.invalid'}}, chosenSendDate: '2026-11-03'};
+  const fields = {kind: 'months', months: '1', offerId: 'months', design: 'vessels', locale: 'es', giver: 'A', recipient: 'B', dedication: '', to: 'recipient',
+    email: 'x@example.invalid', date: '2026-11-03', pageLanguage: 'es'};
+  const store = memory(); let prepared = 0, previews = 0, random = 0;
+  const api = {prepare: async () => { if (prepared++ === 0) return structuredClone(first); throw new PurchaseApiError('unavailable'); },
+    preview: async () => { previews++; return svg; }, read: async () => ({...first, summaryRevision: 2, quote: other}), reconcile: async () => ({outcome: 'unstarted', checkoutRevision: 1})};
+  const make = () => createPurchaseSession({api, storage: store, config, input: fields, clock: () => Date.parse('2026-11-02T12:00:00Z'),
+    randomValues: values => values.fill(++random), skipServerPreview: true});
+  const a = make(); await a.prepare(months);
+  assert.equal(a.get().canPay, true, 'bound summary is payable without a server preview'); assert.equal(previews, 0); a.dispose();
+  const b = make(); await b.recover();
+  assert.equal(b.get().summary.quote.offerId, 'months-6'); assert.equal(b.get().matched, false); assert.equal(b.get().canPay, false);
+});

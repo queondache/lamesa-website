@@ -32,7 +32,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
     async function scenario({width, mode = 'live', catalogStatus = 200, path: pagePath = '/tarjeta-regalo.html'}) {
       const context = await browser.newContext({viewport: {width, height: width === 390 ? 844 : 1100}, timezoneId: 'Europe/Madrid', reducedMotion: 'reduce'});
       const page = await context.newPage(); page.setDefaultTimeout(10000); await page.clock.install({time: new Date(clock)});
-      const model = {calls: [], errors: [], remote: [], starts: 0, commands: new Map(), payment: 'unconfirmed', documentUpdating: 0};
+      const model = {calls: [], errors: [], remote: [], starts: 0, commands: new Map(), payment: 'unconfirmed', documentUpdating: 0, documentDown: 0};
       page.on('pageerror', error => model.errors.push(error.message));
       page.on('console', message => { if (message.type() === 'error' && !(catalogStatus !== 200 && /status of 503/.test(message.text()))) model.errors.push(message.text()); });
       await context.addInitScript(() => document.addEventListener('securitypolicyviolation', event => console.error('CSP violation: ' + event.violatedDirective + ' ' + event.blockedURI)));
@@ -63,6 +63,7 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         }
         if (path === '/prepare') { if (!model.commands.has(token)) model.commands.set(token, {request: body, confirmed: false}); await json(summary(model.commands.get(token))); return; }
         if (path === '/document.pdf') {
+          if (model.documentDown > 0) { model.documentDown--; await json({code: 'document_unavailable'}, 503); return; }
           if (model.documentUpdating > 0) { model.documentUpdating--; await json({code: 'document_updating'}, 409); return; }
           await route.fulfill({headers: {...headers, 'Content-Type': 'application/pdf'}, body: '%PDF-1.4 synthetic'}); return;
         }
@@ -261,10 +262,14 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
         assert.match(await page.locator('#done-email').textContent(), /^A lau@example\.invalid · Hoy, después del pago$/);
         assert.equal(await page.locator('.cart-grid').isVisible(), false); assert.equal(await page.locator('#cart-edit').isVisible(), false);
         assert.equal(await page.locator('#lesson-document').isVisible(), true); assert.equal(await page.locator('#lesson-new').isVisible(), true);
+        assert.match(await page.locator('.done-paid').innerText(), /^Pagado\s+120,00\s€$/);
         assert.equal(await f.overflow(), true); await f.shot('gracias');
         // Primo clic: PDF ancora in preparazione → messaggio chiaro, niente bottone «rotto».
         await page.locator('#lesson-document').click();
         await page.waitForFunction(() => /preparando el PDF/.test(document.getElementById('done-status').textContent));
+        // Altro errore del PDF: messaggio «no disponible», mai silenzio.
+        model.documentDown = 1; await page.locator('#lesson-document').click();
+        await page.waitForFunction(() => /no está disponible/.test(document.getElementById('done-status').textContent));
         model.errors.length = 0;
         const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#lesson-document').click()]);
         assert.equal(download.suggestedFilename(), 'tarjeta-regalo-la-mesa.pdf');
