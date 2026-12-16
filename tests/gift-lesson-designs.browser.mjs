@@ -39,7 +39,8 @@ test('four approved lesson designs: personalization, keyboard, all durations and
         return route.continue();
       });
       try {
-        await page.goto(`${origin}/lezioni.html?v=1`);
+        // I quattro disegni si provano sulla pagina pubblica (la bozza lezioni.html è stata tolta).
+        await page.goto(`${origin}/tarjeta-regalo.html?v=1`);
         await page.evaluate(() => document.fonts.ready);
         const preview = page.locator('#gift-design-preview');
         await preview.waitFor();
@@ -81,10 +82,6 @@ test('four approved lesson designs: personalization, keyboard, all durations and
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1));
           await preview.screenshot({path:resolve(evidence, `${design}-long-${width}.png`)});
         }
-        await page.locator('[data-checkout]:visible').first().click();
-        assert.equal(await page.locator('#checkout').isVisible(), true);
-        assert.equal(await page.locator('.demo-stop').isVisible(), true);
-        await page.locator('#back').click();
         assert.equal(await page.locator('#recipient').inputValue(), recipient);
         assert.equal(await page.locator('input[name=gift-design]:checked').inputValue(), 'letter');
         await page.locator('#dedication').fill('');

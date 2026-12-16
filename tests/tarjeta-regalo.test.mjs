@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {LESSON_COPY, lessonCopy} from '../js/gift-lesson-copy.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -40,7 +40,7 @@ test('tarjeta regalo: only the lesson gift module, strict CSP and no referrer', 
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
   assert.equal(csp, "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' blob:; connect-src https://mesa-saas-backend.onrender.com; base-uri 'none'; object-src 'none'; form-action 'none';");
-  assert.equal(csp, read('lezioni.html').match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1]);
+  assert.equal(csp, read('en/gift-card.html').match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1]);
   assert.doesNotMatch(html, /\son[a-z]+=/i);
   for (const id of ['offers', 'included', 'personalizza', 'recipient', 'sender', 'dedication', 'gift-design-preview', 'gift-design-status', 'delivery-title',
     'lesson-delivery-form', 'buyer-email', 'recipient-email', 'delivery', 'date-wrap', 'delivery-date', 'lesson-live', 'lesson-status',
@@ -68,8 +68,8 @@ test('tarjeta regalo: friendly Spanish unavailability copy and full Spanish mess
   assert.equal(lessonCopy({documentElement: {lang: 'es'}}), es); assert.equal(lessonCopy({documentElement: {lang: 'it'}}), it); assert.equal(lessonCopy(undefined), it);
 });
 
-test('lezioni.html stays an internal draft and the sitemap lists the public page', () => {
-  assert.match(read('lezioni.html'), /<meta name="robots" content="noindex,nofollow">/);
+test('the internal lezioni.html draft is gone and the sitemap lists the public page', () => {
+  assert.equal(existsSync(new URL('../lezioni.html', import.meta.url)), false);
   const sitemap = read('sitemap.xml');
   assert.match(sitemap, /<loc>https:\/\/lamesabcn\.com\/tarjeta-regalo\.html<\/loc>/);
   assert.doesNotMatch(sitemap, /lezioni\.html/);

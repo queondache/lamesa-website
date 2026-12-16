@@ -193,20 +193,13 @@ test('tarjeta regalo: Spanish page in a real browser with simulated API', {timeo
       } finally { await f.context.close(); }
     });
 
-    for (const pagePath of ['/lezioni.html', '/regalos-preview.html']) await t.test(pagePath + ' as published stays demo with live config and makes zero API requests', async () => {
+    for (const pagePath of ['/regalos-preview.html']) await t.test(pagePath + ' as published stays demo with live config and makes zero API requests', async () => {
       const f = await scenario({width: 390, path: pagePath}); const {page, model} = f;
       try {
         const requests = []; page.on('request', request => { if (!request.url().startsWith(new URL(page.url()).origin + '/')) requests.push(request.url()); });
         assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-gift-sales')), false);
-        if (pagePath === '/lezioni.html') {
-          await page.waitForFunction(() => document.querySelectorAll('.offer').length === 5);
-          assert.equal(await page.locator('.demo-stop').count(), 1);
-          await page.locator('.offer').nth(1).click(); await page.locator('[data-checkout]:visible').first().click();
-          assert.equal(await page.locator('.demo-stop').isVisible(), true); assert.equal(await page.locator('#lesson-live').isHidden(), true);
-        } else {
-          await page.waitForFunction(() => document.querySelector('#purchase') !== null);
-          assert.equal(await page.locator('#purchase').isDisabled(), true);
-        }
+        await page.waitForFunction(() => document.querySelector('#purchase') !== null);
+        assert.equal(await page.locator('#purchase').isDisabled(), true);
         await page.waitForTimeout(500);
         assert.equal(await page.evaluate(() => document.body.dataset.giftMode ?? 'demo'), 'demo');
         assert.deepEqual(model.calls, []); assert.deepEqual(requests.filter(url => url.includes('mesa-saas-backend')), []);

@@ -33,7 +33,8 @@ test('new Italian input storage preserves buyer email without changing legacy re
 test('default release config is live (sale switched on), demo stays reachable, CSP permits only the existing backend plus local blob preview',()=>{
  assert.deepEqual(resolveGiftPurchaseConfig(),{mode:'live',apiBase:'https://mesa-saas-backend.onrender.com/api',studioSlug:'la-mesa',scope:'https://mesa-saas-backend.onrender.com/api|la-mesa',storageKey:'mesa:gift-purchase:v1:la-mesa'});
  assert.deepEqual(resolveGiftPurchaseConfig({...giftPurchaseConfig,mode:'demo',enabled:false,releaseApproved:false}),{mode:'demo'});
- assert.deepEqual(resolveGiftPurchaseConfig({...giftPurchaseConfig,enabled:false}),{mode:'off'});const html=readFileSync(new URL('../lezioni.html',import.meta.url),'utf8');
- assert.match(html,/connect-src https:\/\/mesa-saas-backend\.onrender\.com;/);assert.match(html,/img-src 'self' blob:/);assert.match(html,/form-action 'none'/);assert.doesNotMatch(html,/onsubmit=/);
- assert.match(html,/Invio email non attivo in questo collaudo/);
+ assert.deepEqual(resolveGiftPurchaseConfig({...giftPurchaseConfig,enabled:false}),{mode:'off'});
+ // Le pagine che montano l'acquisto live (spagnola e inglese) restano con la stessa CSP stretta.
+ for(const file of ['tarjeta-regalo.html','en/gift-card.html']){const html=readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  assert.match(html,/connect-src https:\/\/mesa-saas-backend\.onrender\.com;/,file);assert.match(html,/img-src 'self' blob:/,file);assert.match(html,/form-action 'none'/,file);assert.doesNotMatch(html,/onsubmit=/,file);}
 });
