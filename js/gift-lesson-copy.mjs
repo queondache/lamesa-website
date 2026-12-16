@@ -1,5 +1,5 @@
 // Testi visibili del flusso «regala lezioni» per lingua della pagina.
-// lezioni.html (bozza interna) resta in italiano; tarjeta-regalo.html è la pagina pubblica in spagnolo,
+// tarjeta-regalo.html è la pagina pubblica in spagnolo,
 // en/gift-card.html quella in inglese. serverLocale è la lingua di email e PDF chiesta al server.
 // Testi della cartolina d'anteprima locale (prima del pagamento): la bozza italiana usa quelli spagnoli.
 const cardEs = Object.freeze({
