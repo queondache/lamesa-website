@@ -43,13 +43,14 @@
 
     /* Barra in alto: logo + lingue */
     .top{position:sticky;top:0;z-index:20;background:rgba(255,250,238,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid rgba(27,60,139,.08)}
-    .top .wrap{display:flex;align-items:center;justify-content:space-between;height:56px}
-    .brand{display:flex;align-items:center;gap:10px;font-family:Garet,sans-serif;font-size:1.15rem;letter-spacing:-.04em;color:var(--blue);text-decoration:none}
+    .top .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+    .brand{display:flex;align-items:center;gap:10px;min-height:44px;font-family:Garet,sans-serif;font-size:1.15rem;letter-spacing:-.04em;color:var(--blue);text-decoration:none}
     .brand img{width:30px;height:30px;object-fit:contain}
     .langs{display:flex;gap:4px}
-    .langs button{font:600 .8rem Montserrat,sans-serif;color:var(--blue);background:none;border:1.5px solid transparent;border-radius:99px;padding:6px 10px;min-width:44px;min-height:36px;cursor:pointer}
+    .langs button{font:600 .8rem Montserrat,sans-serif;color:var(--blue);background:none;border:1.5px solid transparent;border-radius:99px;padding:6px 10px;min-width:44px;min-height:44px;cursor:pointer}
     .langs button[aria-pressed="true"]{border-color:var(--blue);background:var(--blue);color:var(--cream)}
     .progress{height:3px;background:transparent}
+    .step{scroll-margin-top:72px}
     .progress i{display:block;height:100%;width:0;background:var(--yellow);transition:width .15s linear}
 
     /* Apertura */
@@ -64,8 +65,8 @@
     .start{display:inline-flex;align-items:center;gap:10px;margin-top:26px;background:var(--yellow);color:var(--blue);font-weight:700;text-decoration:none;border-radius:99px;padding:14px 22px;min-height:48px}
 
     /* Indice dei passi */
-    .steps-nav{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:26px 0 6px}
-    .steps-nav a{aspect-ratio:1;display:grid;place-items:center;border-radius:10px;background:var(--paper);color:var(--blue);font-family:Garet,sans-serif;font-size:1.05rem;text-decoration:none;transition:background .2s,color .2s}
+    .steps-nav{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:26px 0 6px}
+    .steps-nav a{min-height:44px;display:grid;place-items:center;border-radius:10px;background:var(--paper);color:var(--blue);font-family:Garet,sans-serif;font-size:1.05rem;text-decoration:none;transition:background .2s,color .2s}
     .steps-nav a.done{background:var(--blue);color:var(--cream)}
 
     /* Passi */
@@ -86,7 +87,7 @@
     .tip b{color:var(--pink)}
     .tip.warn{background:#FCDDE1}
     .check{margin-top:18px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:1rem;cursor:pointer;user-select:none;min-height:44px}
-    .check input{appearance:none;-webkit-appearance:none;width:28px;height:28px;border:2.5px solid var(--blue);border-radius:8px;display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+    .check input{appearance:none;-webkit-appearance:none;width:32px;height:32px;border:2.5px solid var(--blue);border-radius:8px;display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
     .check input:checked{background:var(--blue)}
     .check input:checked::after{content:"";width:12px;height:7px;border:3px solid var(--cream);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-2px)}
 
@@ -116,8 +117,9 @@
     .designs-grid img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:12px;margin-bottom:4px}
     @media (min-width:560px){.designs-grid{grid-template-columns:repeat(4,1fr)}}
     .zoom{border:0;padding:0;background:transparent;max-width:min(92vw,520px);margin:auto}
-    .zoom::backdrop{background:rgba(27,60,139,.85)}
+    .zoom::backdrop{background:rgba(27,60,139,.96)}
     .zoom img{width:100%;border-radius:18px;display:block}
+    .zoom-name{margin-top:10px;text-align:center;color:var(--cream);font:900 1.4rem Garet,Montserrat,sans-serif;letter-spacing:-.03em}
     .zoom-close{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:var(--cream);color:var(--blue);font-size:1.1rem;cursor:pointer}
     /* Passo 2: le tessere escono dal marco e vanno nei mucchietti */
     .sort{animation:sort 4.4s cubic-bezier(.5,0,.3,1) infinite}
@@ -459,7 +461,7 @@
       <label class="check"><input type="checkbox" data-step="8"><span data-i18n="doneLabel">¡Hecho!</span></label>
     </section>
 
-    <dialog class="zoom" id="zoom"><img alt="" id="zoomImg"><button type="button" class="zoom-close" aria-label="Cerrar" data-i18n-aria-close="close">✕</button></dialog>
+    <dialog class="zoom" id="zoom" aria-labelledby="zoomName"><img alt="" id="zoomImg"><p class="zoom-name" id="zoomName"></p><button type="button" class="zoom-close" aria-label="Cerrar" data-i18n-aria-close="close">✕</button></dialog>
 
     <!-- Video: si mostra solo quando VIDEO_SRC è impostato in fondo alla pagina -->
     <section class="video" id="video" hidden>
@@ -596,6 +598,7 @@
     btn.addEventListener('click', function () {
       zoomImg.src = 'disenos/' + btn.getAttribute('data-img') + '.jpg';
       zoomImg.alt = btn.textContent.trim();
+      document.getElementById('zoomName').textContent = btn.textContent.trim();
       if (typeof zoom.showModal === 'function') zoom.showModal(); else window.open(zoomImg.src, '_blank');
       if (typeof gtag === 'function') gtag('event', 'minimesa_design_view', { design: btn.getAttribute('data-img') });
     });
