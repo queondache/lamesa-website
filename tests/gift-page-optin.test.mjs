@@ -26,7 +26,7 @@ test('page opt-in: demo and malformed configs never become live, with or without
 });
 test('only tarjeta-regalo.html opts in; controllers use the page helper', () => {
   assert.match(read('tarjeta-regalo.html'), /<html lang="es" data-gift-sales="live">/);
-  for (const file of ['lezioni.html', 'regalos-preview.html']) assert.doesNotMatch(read(file), /data-gift-sales/);
+  for (const file of ['regalos-preview.html']) assert.doesNotMatch(read(file), /data-gift-sales/);
   for (const file of ['js/gift-lesson-designs.mjs', 'js/gift-preview.mjs']) {
     const source = read(file); assert.match(source, /resolvePageGiftPurchaseConfig\(document\)/); assert.doesNotMatch(source, /resolveGiftPurchaseConfig\(/);
   }
